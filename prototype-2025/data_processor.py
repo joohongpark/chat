@@ -3,8 +3,6 @@ import chromadb
 from chromadb.config import Settings
 import google.generativeai as genai
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-import uuid
-import os
 from typing import List, Dict, Any
 from config import GOOGLE_API_KEY, CHROMA_DB_PATH
 

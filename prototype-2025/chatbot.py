@@ -19,7 +19,7 @@ class RAGChatbot:
         self.data_processor = DataProcessor()
 
         # 모델 초기화
-        self.model = genai.GenerativeModel("gemini-pro")
+        self.model = genai.GenerativeModel("gemini-2.0-flash")
 
         # 프롬프트 설정
         self.system_prompt = custom_prompt if custom_prompt else DEFAULT_SYSTEM_PROMPT
