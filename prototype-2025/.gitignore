@@ -11,3 +11,4 @@ __pycache__/
 .coverage.*
 chroma_db/
 .venv
+paraphrase-multilingual-MiniLM-L12-v2/
