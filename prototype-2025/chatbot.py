@@ -1,8 +1,12 @@
 import google.generativeai as genai
+import anthropic
 import pandas as pd
 from data_processor import DataProcessor
 from config import (
-    GOOGLE_API_KEY,
+    SUPPORTED_APIS,
+    DEFAULT_API,
+    EMBEDDING_MODES,
+    DEFAULT_EMBEDDING_MODE,
     DEFAULT_SYSTEM_PROMPT,
     SIMILARITY_THRESHOLD,
     MAX_SEARCH_RESULTS,
@@ -11,18 +15,53 @@ from typing import List, Dict, Any
 
 
 class RAGChatbot:
-    def __init__(self, custom_prompt: str = None):
-        # Gemini 설정
-        genai.configure(api_key=GOOGLE_API_KEY)
+    def __init__(
+        self,
+        api_type: str = DEFAULT_API,
+        api_key: str = None,
+        embedding_mode: str = DEFAULT_EMBEDDING_MODE,
+    ):
+        # API 설정
+        self.api_type = api_type
+        self.api_key = api_key
+        self.embedding_mode = embedding_mode
+
+        if api_type not in SUPPORTED_APIS:
+            raise ValueError(f"지원하지 않는 API 타입입니다: {api_type}")
+
+        if embedding_mode not in EMBEDDING_MODES:
+            raise ValueError(f"지원하지 않는 임베딩 모드입니다: {embedding_mode}")
+
+        # API 클라이언트 초기화
+        if api_type == "google":
+            if not api_key:
+                raise ValueError("Google API 키가 필요합니다.")
+            genai.configure(api_key=api_key)
+            self.model = genai.GenerativeModel(SUPPORTED_APIS[api_type]["model"])
+        elif api_type == "anthropic":
+            if not api_key:
+                raise ValueError("Anthropic API 키가 필요합니다.")
+            try:
+                self.client = anthropic.Anthropic(api_key=api_key)
+            except TypeError as e:
+                if "proxies" in str(e):
+                    # proxies 파라미터 오류 시 기본 설정으로 재시도
+                    import httpx
+
+                    self.client = anthropic.Anthropic(
+                        api_key=api_key, http_client=httpx.Client()
+                    )
+                else:
+                    raise e
+            self.model_name = SUPPORTED_APIS[api_type]["model"]
 
         # 데이터 처리기 초기화
-        self.data_processor = DataProcessor()
-
-        # 모델 초기화
-        self.model = genai.GenerativeModel("gemini-2.0-flash")
+        self.data_processor = DataProcessor(
+            embedding_mode=embedding_mode, api_key=api_key
+        )
 
         # 프롬프트 설정
-        self.system_prompt = custom_prompt if custom_prompt else DEFAULT_SYSTEM_PROMPT
+        self.system_prompt = DEFAULT_SYSTEM_PROMPT
 
         # 대화 히스토리
         self.chat_history = []
@@ -74,9 +113,17 @@ class RAGChatbot:
 컨텍스트에서 관련 정보를 찾을 수 없다면, 솔직하게 모른다고 말씀해주세요.
 """
 
-            # 응답 생성
-            response = self.model.generate_content(prompt)
-            return response.text
+            # API 타입에 따라 응답 생성
+            if self.api_type == "google":
+                response = self.model.generate_content(prompt)
+                return response.text
+            elif self.api_type == "anthropic":
+                response = self.client.messages.create(
+                    model=self.model_name,
+                    max_tokens=1000,
+                    messages=[{"role": "user", "content": prompt}],
+                )
+                return response.content[0].text
 
         except Exception as e:
             print(f"응답 생성 중 오류: {str(e)}")
@@ -97,10 +144,18 @@ class RAGChatbot:
                 "context": context,
                 "response": response,
                 "timestamp": pd.Timestamp.now().isoformat(),
+                "embedding_mode": self.embedding_mode,
+                "api_type": self.api_type,
             }
             self.chat_history.append(chat_entry)
 
-            return {"response": response, "context": context, "success": True}
+            return {
+                "response": response,
+                "context": context,
+                "success": True,
+                "embedding_mode": self.embedding_mode,
+                "api_type": self.api_type,
+            }
 
         except Exception as e:
             error_msg = f"채팅 처리 중 오류: {str(e)}"
@@ -123,13 +178,3 @@ class RAGChatbot:
     def clear_chat_history(self):
         """대화 히스토리를 초기화합니다."""
         self.chat_history = []
-
-    def add_few_shot_examples(self, examples: List[Dict[str, str]]):
-        """Few-shot 예시를 시스템 프롬프트에 추가합니다."""
-        few_shot_text = "\n\n예시:\n"
-        for i, example in enumerate(examples, 1):
-            few_shot_text += f"예시 {i}:\n"
-            few_shot_text += f"질문: {example['question']}\n"
-            few_shot_text += f"답변: {example['answer']}\n\n"
-
-        self.system_prompt += few_shot_text

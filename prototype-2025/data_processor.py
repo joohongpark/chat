@@ -4,22 +4,42 @@ from chromadb.config import Settings
 import google.generativeai as genai
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from typing import List, Dict, Any
-from config import GOOGLE_API_KEY, CHROMA_DB_PATH
+from config import CHROMA_DB_PATH, EMBEDDING_MODES
+from sentence_transformers import SentenceTransformer
+import numpy as np
 
 
 class DataProcessor:
-    def __init__(self):
-        # Gemini 설정
-        genai.configure(api_key=GOOGLE_API_KEY)
+    def __init__(self, embedding_mode: str = "local", api_key: str = None):
+        # 임베딩 모드 설정
+        self.embedding_mode = embedding_mode
+        self.api_key = api_key
+
+        if embedding_mode not in EMBEDDING_MODES:
+            raise ValueError(f"지원하지 않는 임베딩 모드입니다: {embedding_mode}")
+
+        # API 키 설정 (API 모드일 때만)
+        if embedding_mode == "api":
+            if not api_key:
+                raise ValueError("API 임베딩 모드에서는 API 키가 필요합니다.")
+            genai.configure(api_key=api_key)
+        elif embedding_mode == "local":
+            # 로컬 임베딩 모델 초기화
+            print("로컬 임베딩 모델을 로딩중...")
+            self.embedding_model = SentenceTransformer(
+                EMBEDDING_MODES[embedding_mode]["model"]
+            )
+            print("✅ 임베딩 모델 로딩 완료!")
 
         # Chroma 클라이언트 초기화
         self.chroma_client = chromadb.PersistentClient(path=CHROMA_DB_PATH)
 
-        # 컬렉션 생성 또는 가져오기
+        # 컬렉션 생성 또는 가져오기 (임베딩 모드별로 다른 컬렉션 사용)
+        collection_name = f"rag_documents_{embedding_mode}"
         try:
-            self.collection = self.chroma_client.get_collection(name="rag_documents")
+            self.collection = self.chroma_client.get_collection(name=collection_name)
         except:
-            self.collection = self.chroma_client.create_collection(name="rag_documents")
+            self.collection = self.chroma_client.create_collection(name=collection_name)
 
         # 텍스트 분할기 초기화
         self.text_splitter = RecursiveCharacterTextSplitter(
@@ -66,19 +86,46 @@ class DataProcessor:
         return documents
 
     def get_embeddings(self, texts: List[str]) -> List[List[float]]:
-        """Gemini를 사용하여 임베딩을 생성합니다."""
+        """임베딩을 생성합니다."""
+        if self.embedding_mode == "local":
+            return self._get_embeddings_local(texts)
+        elif self.embedding_mode == "api":
+            return self._get_embeddings_api(texts)
+
+    def _get_embeddings_local(self, texts: List[str]) -> List[List[float]]:
+        """로컬 임베딩 모델을 사용하여 임베딩을 생성합니다."""
+        try:
+            print(f"📊 {len(texts)}개 텍스트의 로컬 임베딩을 생성중...")
+
+            # sentence-transformers로 임베딩 생성
+            embeddings = self.embedding_model.encode(texts, show_progress_bar=True)
+
+            # numpy array를 list로 변환
+            embeddings_list = [embedding.tolist() for embedding in embeddings]
+
+            print("✅ 로컬 임베딩 생성 완료!")
+            return embeddings_list
+
+        except Exception as e:
+            print(f"로컬 임베딩 생성 중 오류: {str(e)}")
+            # 오류 시 빈 임베딩으로 대체
+            embedding_dim = 384  # paraphrase-multilingual-MiniLM-L12-v2의 차원수
+            return [[0.0] * embedding_dim for _ in texts]
+
+    def _get_embeddings_api(self, texts: List[str]) -> List[List[float]]:
+        """API를 사용하여 임베딩을 생성합니다."""
         embeddings = []
 
         for text in texts:
             try:
                 result = genai.embed_content(
-                    model="models/embedding-001",
+                    model=EMBEDDING_MODES[self.embedding_mode]["model"],
                     content=text,
                     task_type="retrieval_document",
                 )
                 embeddings.append(result["embedding"])
             except Exception as e:
-                print(f"임베딩 생성 중 오류: {str(e)}")
+                print(f"API 임베딩 생성 중 오류: {str(e)}")
                 # 오류 시 빈 임베딩으로 대체
                 embeddings.append([0.0] * 768)  # embedding-001의 차원수
 
@@ -110,7 +157,8 @@ class DataProcessor:
             # 벡터 데이터베이스에 추가
             self.add_documents_to_vectordb(documents)
 
-            return f"성공적으로 {len(documents)}개의 문서 청크를 처리했습니다."
+            mode_name = EMBEDDING_MODES[self.embedding_mode]["name"]
+            return f"✅ 성공적으로 {len(documents)}개의 문서 청크를 처리했습니다. ({mode_name} 사용)"
 
         except Exception as e:
             return f"처리 중 오류 발생: {str(e)}"
@@ -119,9 +167,14 @@ class DataProcessor:
         """유사한 문서를 검색합니다."""
         try:
             # 쿼리 임베딩 생성
-            query_embedding = genai.embed_content(
-                model="models/embedding-001", content=query, task_type="retrieval_query"
-            )["embedding"]
+            if self.embedding_mode == "local":
+                query_embedding = self.embedding_model.encode([query])[0].tolist()
+            elif self.embedding_mode == "api":
+                query_embedding = genai.embed_content(
+                    model=EMBEDDING_MODES[self.embedding_mode]["model"],
+                    content=query,
+                    task_type="retrieval_query",
+                )["embedding"]
 
             # 유사 문서 검색
             results = self.collection.query(

@@ -1,18 +1,41 @@
-import os
-from dotenv import load_dotenv
+# API 설정
+SUPPORTED_APIS = {
+    "google": {
+        "name": "Google Gemini",
+        "model": "gemini-2.0-flash",
+        "key_name": "Google API Key",
+    },
+    "anthropic": {
+        "name": "Anthropic Claude",
+        "model": "claude-3-5-sonnet-20241022",
+        "key_name": "Anthropic API Key",
+    },
+}
 
-# .env 파일 로드
-load_dotenv()
+DEFAULT_API = "google"
 
-# Gemini API 설정
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "your-google-api-key-here")
+# 임베딩 모드 설정
+EMBEDDING_MODES = {
+    "local": {
+        "name": "로컬 임베딩",
+        "description": "sentence-transformers를 사용한 무료 로컬 임베딩",
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    },
+    "api": {
+        "name": "API 임베딩",
+        "description": "Google Gemini API를 사용한 고품질 임베딩",
+        "model": "models/embedding-001",
+    },
+}
+
+DEFAULT_EMBEDDING_MODE = "local"
 
 # Chroma DB 설정
 CHROMA_DB_PATH = "./chroma_db"
 
 # Streamlit 설정
 APP_TITLE = "RAG 챗봇"
-APP_DESCRIPTION = "Gemini와 Chroma를 사용한 RAG 기반 챗봇"
+APP_DESCRIPTION = "Gemini/Claude와 Chroma를 사용한 RAG 기반 챗봇"
 
 # 파일 업로드 설정
 UPLOAD_FOLDER = "./data"
