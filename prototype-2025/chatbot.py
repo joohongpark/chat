@@ -81,12 +81,38 @@ class RAGChatbot:
             context_parts = []
             documents = search_results["documents"][0]  # 첫 번째 쿼리 결과
             distances = search_results.get("distances", [[]])[0]
+            metadatas = search_results.get("metadatas", [[]])[0]
 
-            for i, (doc, distance) in enumerate(zip(documents, distances)):
+            for i, (doc, distance, metadata) in enumerate(
+                zip(documents, distances, metadatas)
+            ):
                 # 유사도 임계값 확인 (거리가 작을수록 유사함)
                 similarity = 1 - distance  # 거리를 유사도로 변환
                 if similarity >= SIMILARITY_THRESHOLD:
-                    context_parts.append(f"[문서 {i + 1}]\n{doc}\n")
+                    # metadata에서 answer 정보 추출
+                    answer = metadata.get("answer", "") if metadata else ""
+
+                    # 컨텍스트 구성: 문서 내용과 답변 정보를 모두 포함
+                    context_entry = f"[문서 {i + 1}]\n"
+
+                    # 문서 내용 추가
+                    if doc:
+                        context_entry += f"내용: {doc}\n"
+
+                    # 답변 정보가 있으면 추가
+                    if answer:
+                        context_entry += f"답변: {answer}\n"
+
+                    # 메타데이터 정보 추가 (시트명, 카테고리 등)
+                    if metadata:
+                        sheet_name = metadata.get("sheet_name", "")
+                        category = metadata.get("카테고리", "")
+                        if sheet_name:
+                            context_entry += f"프로덕트: {sheet_name}\n"
+                        if category:
+                            context_entry += f"카테고리: {category}\n"
+
+                    context_parts.append(context_entry)
 
             if not context_parts:
                 return "관련성이 높은 컨텍스트를 찾을 수 없습니다."
@@ -99,6 +125,7 @@ class RAGChatbot:
 
     def generate_response(self, user_query: str, context: str) -> str:
         """컨텍스트를 기반으로 응답을 생성합니다."""
+        print(context)
         try:
             # 프롬프트 구성
             prompt = f"""
@@ -109,8 +136,9 @@ class RAGChatbot:
 
 사용자 질문: {user_query}
 
-위의 컨텍스트를 참고하여 사용자의 질문에 답변해주세요. 
-컨텍스트에서 관련 정보를 찾을 수 없다면, 솔직하게 모른다고 말씀해주세요.
+당신은 다짐, 다짐매니저 운영팀의 친절한 채팅 상담사입니다.
+제공된 컨텍스트에 사용자 질문과 유사한 내용이 있고, 답변은 질문에 대한 내용을 참고하여 작성해주세요.
+컨텍스트에 없는 내용은 솔직하게 모른다고 말씀해주세요. 사용자가 물어보지 않은 내용은 말씀하지 마세요.
 """
 
             # API 타입에 따라 응답 생성

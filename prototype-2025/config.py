@@ -19,7 +19,7 @@ EMBEDDING_MODES = {
     "local": {
         "name": "로컬 임베딩",
         "description": "sentence-transformers를 사용한 무료 로컬 임베딩",
-        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "model": "./KURE-v1",
     },
     "api": {
         "name": "API 임베딩",

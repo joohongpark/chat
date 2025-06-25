@@ -7,6 +7,7 @@ from typing import List, Dict, Any
 from config import CHROMA_DB_PATH, EMBEDDING_MODES
 from sentence_transformers import SentenceTransformer
 import numpy as np
+from tqdm import tqdm
 
 
 class DataProcessor:
@@ -56,7 +57,9 @@ class DataProcessor:
         except Exception as e:
             raise ValueError(f"엑셀 파일 로드 중 오류 발생: {str(e)}")
 
-    def prepare_documents(self, df: pd.DataFrame) -> List[Dict[str, Any]]:
+    def prepare_documents(
+        self, df: pd.DataFrame, sheet_name: str = None
+    ) -> List[Dict[str, Any]]:
         """데이터프레임을 문서 형태로 변환합니다."""
         documents = []
 
@@ -71,17 +74,87 @@ class DataProcessor:
                     row_text += f"{col}: {value}\n"
                     metadata[col] = value
 
+            # 시트네임을 메타데이터에 추가
+            if sheet_name:
+                metadata["sheet_name"] = sheet_name
+
             # 텍스트 분할
             chunks = self.text_splitter.split_text(row_text)
 
             for i, chunk in enumerate(chunks):
                 documents.append(
                     {
-                        "id": f"{idx}_{i}",
+                        "id": f"{sheet_name}_{idx}_{i}" if sheet_name else f"{idx}_{i}",
                         "text": chunk,
                         "metadata": {**metadata, "row_index": idx, "chunk_index": i},
                     }
                 )
+
+        return documents
+
+    def prepare_qa_documents(
+        self, df: pd.DataFrame, sheet_name: str = None
+    ) -> List[Dict[str, Any]]:
+        """Q&A 형태의 데이터프레임을 문서 형태로 변환합니다."""
+        documents = []
+
+        for idx, row in df.iterrows():
+            # Question과 Answer를 분리하여 처리
+            question = (
+                str(row.get("Question", ""))
+                if pd.notna(row.get("Question", ""))
+                else ""
+            )
+            answer = (
+                str(row.get("Answer", "")) if pd.notna(row.get("Answer", "")) else ""
+            )
+
+            # 기타 메타데이터 수집
+            metadata = {}
+            for col in df.columns:
+                if col not in ["Question", "Answer"]:
+                    value = str(row[col]) if pd.notna(row[col]) else ""
+                    if value:
+                        metadata[col] = value
+
+            # 시트네임을 메타데이터에 추가
+            if sheet_name:
+                metadata["sheet_name"] = sheet_name
+
+            # Question이 있으면 Question을 문서로 추가
+            if question:
+                documents.append(
+                    {
+                        "id": f"q_{sheet_name}_{idx}" if sheet_name else f"q_{idx}",
+                        "text": question,
+                        "metadata": {
+                            **metadata,
+                            "type": "question",
+                            "row_index": idx,
+                            "answer": answer,
+                        },
+                    }
+                )
+
+            # Answer가 있으면 Answer를 문서로 추가 (텍스트 분할)
+            if answer:
+                chunks = self.text_splitter.split_text(answer)
+                for i, chunk in enumerate(chunks):
+                    documents.append(
+                        {
+                            "id": f"a_{sheet_name}_{idx}_{i}"
+                            if sheet_name
+                            else f"a_{idx}_{i}",
+                            "text": chunk,
+                            "metadata": {
+                                **metadata,
+                                "type": "answer",
+                                "row_index": idx,
+                                "chunk_index": i,
+                                "question": question,
+                            },
+                        }
+                    )
 
         return documents
 
@@ -116,7 +189,9 @@ class DataProcessor:
         """API를 사용하여 임베딩을 생성합니다."""
         embeddings = []
 
-        for text in texts:
+        print(f"📊 {len(texts)}개 텍스트의 API 임베딩을 생성중...")
+
+        for text in tqdm(texts, desc="API 임베딩 생성 중"):
             try:
                 result = genai.embed_content(
                     model=EMBEDDING_MODES[self.embedding_mode]["model"],
@@ -129,6 +204,7 @@ class DataProcessor:
                 # 오류 시 빈 임베딩으로 대체
                 embeddings.append([0.0] * 768)  # embedding-001의 차원수
 
+        print("✅ API 임베딩 생성 완료!")
         return embeddings
 
     def add_documents_to_vectordb(self, documents: List[Dict[str, Any]]):
@@ -141,24 +217,65 @@ class DataProcessor:
         embeddings = self.get_embeddings(texts)
 
         # Chroma에 추가
-        self.collection.add(
-            embeddings=embeddings, documents=texts, metadatas=metadatas, ids=ids
-        )
+        for i, (doc_id, text, embedding, metadata) in enumerate(
+            tqdm(
+                zip(ids, texts, embeddings, metadatas),
+                total=len(documents),
+                desc="Chroma 저장 중",
+            )
+        ):
+            self.collection.add(
+                ids=[doc_id],
+                documents=[text],
+                embeddings=[embedding],
+                metadatas=[metadata],
+            )
 
-    def process_excel_file(self, file_path: str) -> str:
+    def process_excel_file(self, file_path: str, sheet_name: str = None) -> str:
         """엑셀 파일을 처리하여 벡터 데이터베이스에 저장합니다."""
         try:
-            # 엑셀 파일 로드
-            df = self.load_excel_data(file_path)
+            all_documents = []
 
-            # 문서 준비
-            documents = self.prepare_documents(df)
+            if sheet_name:
+                # 특정 시트만 처리
+                df = pd.read_excel(file_path, sheet_name=sheet_name)
+                if "Question" in df.columns and "Answer" in df.columns:
+                    print(
+                        f"📝 {sheet_name} 시트를 Q&A 형태 데이터로 인식하여 처리합니다."
+                    )
+                    documents = self.prepare_qa_documents(df, sheet_name)
+                else:
+                    print(f"📄 {sheet_name} 시트를 일반 데이터로 인식하여 처리합니다.")
+                    documents = self.prepare_documents(df, sheet_name)
+                all_documents.extend(documents)
+            else:
+                # 모든 시트 처리
+                excel_file = pd.ExcelFile(file_path)
+                total_sheets = len(excel_file.sheet_names)
+
+                print(f"📚 총 {total_sheets}개 시트를 처리합니다.")
+
+                for i, sheet in enumerate(excel_file.sheet_names, 1):
+                    print(f"📖 [{i}/{total_sheets}] {sheet} 시트 처리 중...")
+
+                    df = pd.read_excel(file_path, sheet_name=sheet)
+
+                    # Q&A 형태인지 확인 (Question, Answer 컬럼이 있는지)
+                    if "Question" in df.columns and "Answer" in df.columns:
+                        print(f"  📝 Q&A 형태 데이터로 인식하여 처리합니다.")
+                        documents = self.prepare_qa_documents(df, sheet)
+                    else:
+                        print(f"  📄 일반 데이터로 인식하여 처리합니다.")
+                        documents = self.prepare_documents(df, sheet)
+
+                    all_documents.extend(documents)
+                    print(f"  ✅ {sheet} 시트에서 {len(documents)}개 문서 생성")
 
             # 벡터 데이터베이스에 추가
-            self.add_documents_to_vectordb(documents)
+            self.add_documents_to_vectordb(all_documents)
 
             mode_name = EMBEDDING_MODES[self.embedding_mode]["name"]
-            return f"✅ 성공적으로 {len(documents)}개의 문서 청크를 처리했습니다. ({mode_name} 사용)"
+            return f"✅ 성공적으로 {len(all_documents)}개의 문서를 처리했습니다. ({mode_name} 사용)"
 
         except Exception as e:
             return f"처리 중 오류 발생: {str(e)}"

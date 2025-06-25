@@ -13,6 +13,7 @@ from config import (
     CHROMA_DB_PATH,
 )
 import chromadb
+import pandas as pd
 
 # 페이지 설정
 st.set_page_config(
@@ -128,10 +129,42 @@ def main():
             uploaded_file = st.file_uploader(
                 "엑셀 파일을 업로드하세요",
                 type=["xlsx", "xls"],
-                help="RAG에 사용할 데이터가 포함된 엑셀 파일을 업로드하세요.",
+                help="RAG에 사용할 데이터가 포함된 엑셀 파일을 업로드하세요. 모든 시트가 자동으로 처리됩니다.",
             )
 
             if uploaded_file is not None:
+                # 파일 정보 표시
+                try:
+                    excel_file = pd.ExcelFile(uploaded_file)
+                    sheet_names = excel_file.sheet_names
+
+                    st.write(f"**📚 발견된 시트:** {len(sheet_names)}개")
+                    for i, sheet in enumerate(sheet_names, 1):
+                        st.write(f"  {i}. {sheet}")
+
+                    # 첫 번째 시트 미리보기
+                    df_preview = pd.read_excel(
+                        uploaded_file, sheet_name=sheet_names[0], nrows=3
+                    )
+                    st.write(f"**📖 '{sheet_names[0]}' 시트 미리보기:**")
+                    st.dataframe(df_preview)
+
+                    # Q&A 형태인지 확인
+                    if (
+                        "Question" in df_preview.columns
+                        and "Answer" in df_preview.columns
+                    ):
+                        st.info(
+                            "📝 Q&A 형태 데이터로 인식되었습니다. Question과 Answer를 분리하여 처리합니다."
+                        )
+                    else:
+                        st.info(
+                            "📄 일반 데이터로 인식되었습니다. 모든 컬럼을 통합하여 처리합니다."
+                        )
+
+                except Exception as e:
+                    st.error(f"파일 읽기 중 오류: {str(e)}")
+
                 if st.button("데이터 처리"):
                     with st.spinner("데이터를 처리하는 중..."):
                         # 임시 파일 저장
@@ -141,12 +174,14 @@ def main():
                         with open(file_path, "wb") as f:
                             f.write(uploaded_file.getbuffer())
 
-                        # 데이터 처리
+                        # 데이터 처리 (모든 시트 자동 처리)
                         try:
                             processor = DataProcessor(
                                 embedding_mode=selected_embedding_mode, api_key=api_key
                             )
-                            result = processor.process_excel_file(file_path)
+                            result = processor.process_excel_file(
+                                file_path
+                            )  # sheet_name=None으로 모든 시트 처리
                             st.success(result)
                             st.session_state.data_loaded = True
 
