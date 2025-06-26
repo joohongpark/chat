@@ -10,6 +10,7 @@ from config import (
     EMBEDDING_MODES,
     DEFAULT_EMBEDDING_MODE,
     DEFAULT_SYSTEM_PROMPT,
+    STRUCTURED_PROMPT_CONFIG,
     SIMILARITY_THRESHOLD,
     MAX_SEARCH_RESULTS,
     DEFAULT_SESSION_TIMEOUT_HOURS,
@@ -20,6 +21,174 @@ from config import (
     MAX_TOKENS_PER_RESPONSE,
 )
 from typing import List, Dict, Any, Optional
+import json
+
+
+class PromptManager:
+    """구조화된 프롬프트를 관리하고 생성하는 클래스"""
+
+    def __init__(self, config: Dict[str, Any] = None):
+        self.config = config or STRUCTURED_PROMPT_CONFIG
+        self.prompt_cache = {}
+
+    def build_system_prompt(self, custom_config: Dict[str, Any] = None) -> str:
+        """시스템 프롬프트를 구성합니다"""
+        config = custom_config or self.config
+
+        system = config.get("system", {})
+        role = system.get("role", "AI 어시스턴트")
+        personality = system.get("personality", "도움이 되는")
+        constraints = system.get("constraints", [])
+        instructions = system.get("instructions", [])
+
+        prompt_parts = [
+            f"당신은 {role}입니다.",
+            f"성격: {personality}",
+        ]
+
+        if constraints:
+            prompt_parts.append("\n제약사항:")
+            for constraint in constraints:
+                prompt_parts.append(f"• {constraint}")
+
+        if instructions:
+            prompt_parts.append("\n지침:")
+            for instruction in instructions:
+                prompt_parts.append(f"• {instruction}")
+
+        return "\n".join(prompt_parts)
+
+    def format_context(self, context: str, config: Dict[str, Any] = None) -> str:
+        """컨텍스트를 포맷팅합니다"""
+        context_config = (config or self.config).get("context", {})
+
+        if not context or context.strip() == "":
+            return "관련 컨텍스트가 없습니다."
+
+        max_length = context_config.get("max_context_length", 2000)
+        if len(context) > max_length:
+            context = context[:max_length] + "..."
+
+        return f"참고 컨텍스트:\n{context}"
+
+    def format_conversation_history(
+        self, history: List[Dict[str, Any]], config: Dict[str, Any] = None
+    ) -> str:
+        """대화 히스토리를 포맷팅합니다"""
+        conv_config = (config or self.config).get("conversation", {})
+
+        if not history:
+            return "이전 대화 내용이 없습니다."
+
+        max_entries = conv_config.get("max_entries", 5)
+        include_summary = conv_config.get("include_summary", True)
+        summary_length = conv_config.get("summary_length", 200)
+
+        # 최근 대화만 선택
+        recent_history = history[-max_entries:]
+
+        # 요약 포함 여부 확인
+        if include_summary and len(history) > max_entries:
+            old_history = history[:-max_entries]
+            summary = self._generate_summary(old_history, summary_length)
+            conversation_parts = [f"이전 대화 요약: {summary}"]
+        else:
+            conversation_parts = []
+
+        # 최근 대화 추가
+        for entry in recent_history:
+            if entry.get("type") == "summary":
+                conversation_parts.append(f"요약: {entry['response']}")
+            else:
+                conversation_parts.append(f"사용자: {entry['user_query']}")
+                conversation_parts.append(f"상담사: {entry['response']}")
+
+        return "\n".join(conversation_parts)
+
+    def format_examples(self, config: Dict[str, Any] = None) -> str:
+        """예시를 포맷팅합니다"""
+        examples = (config or self.config).get("examples", [])
+
+        if not examples:
+            return ""
+
+        example_parts = ["\n예시:"]
+        for i, example in enumerate(examples, 1):
+            user = example.get("user", "")
+            assistant = example.get("assistant", "")
+            example_parts.extend(
+                [f"예시 {i}:", f"사용자: {user}", f"상담사: {assistant}", ""]
+            )
+
+        return "\n".join(example_parts)
+
+    def build_complete_prompt(
+        self,
+        user_query: str,
+        context: str,
+        conversation_history: List[Dict[str, Any]] = None,
+        custom_config: Dict[str, Any] = None,
+    ) -> str:
+        """완전한 프롬프트를 구성합니다"""
+        config = custom_config or self.config
+
+        # 캐시 키 생성
+        cache_key = f"{user_query}_{hash(str(config))}"
+        if cache_key in self.prompt_cache:
+            return self.prompt_cache[cache_key]
+
+        prompt_parts = [
+            self.build_system_prompt(config),
+            "",
+            self.format_context(context, config),
+            "",
+            self.format_conversation_history(conversation_history or [], config),
+            "",
+            self.format_examples(config),
+            "",
+            f"현재 사용자 질문: {user_query}",
+            "",
+            "답변:",
+        ]
+
+        complete_prompt = "\n".join(prompt_parts)
+
+        # 캐시에 저장
+        self.prompt_cache[cache_key] = complete_prompt
+
+        return complete_prompt
+
+    def get_fallback_response(
+        self, response_type: str, config: Dict[str, Any] = None
+    ) -> str:
+        """폴백 응답을 반환합니다"""
+        fallbacks = (config or self.config).get("fallback_responses", {})
+        return fallbacks.get(response_type, "죄송합니다. 응답을 생성할 수 없습니다.")
+
+    def _generate_summary(self, history: List[Dict[str, Any]], max_length: int) -> str:
+        """대화 히스토리를 요약합니다"""
+        if not history:
+            return ""
+
+        # 간단한 키워드 기반 요약
+        topics = set()
+        for entry in history:
+            text = entry.get("user_query", "") + " " + entry.get("response", "")
+            words = [word for word in text.split() if len(word) > 2]
+            topics.update(words[:3])
+
+        summary = f"이전 대화에서 {', '.join(list(topics)[:5])} 관련 문의가 있었습니다."
+        return summary[:max_length]
+
+    def update_config(self, new_config: Dict[str, Any]):
+        """프롬프트 설정을 업데이트합니다"""
+        self.config.update(new_config)
+        # 캐시 초기화
+        self.prompt_cache.clear()
+
+    def get_config(self) -> Dict[str, Any]:
+        """현재 설정을 반환합니다"""
+        return self.config.copy()
 
 
 class ChatFlowManager:
@@ -296,6 +465,7 @@ class RAGChatbot:
         api_type: str = DEFAULT_API,
         api_key: str = None,
         embedding_mode: str = DEFAULT_EMBEDDING_MODE,
+        prompt_config: Dict[str, Any] = None,
     ):
         # API 설정
         self.api_type = api_type
@@ -340,7 +510,10 @@ class RAGChatbot:
         self.session_manager = SessionManager()
         self.chat_flow_manager = ChatFlowManager()
 
-        # 프롬프트 설정
+        # 프롬프트 관리자 초기화
+        self.prompt_manager = PromptManager(prompt_config)
+
+        # 기존 프롬프트 설정 (하위 호환성을 위해 유지)
         self.system_prompt = DEFAULT_SYSTEM_PROMPT
 
         # 전역 대화 히스토리 (하위 호환성을 위해 유지)
@@ -434,119 +607,122 @@ class RAGChatbot:
             print(f"컨텍스트 검색 중 오류: {str(e)}")
             return "컨텍스트 검색 중 오류가 발생했습니다."
 
-    def _process_chat_history(
-        self,
-        history: List[Dict[str, Any]],
-        current_query: str,
-        settings: Dict[str, Any],
-    ) -> str:
-        """채팅 히스토리를 설정에 따라 처리합니다"""
-        if not history:
-            return "이전 대화 내용이 없습니다."
-
-        chat_flow_mode = settings.get("chat_flow_mode", DEFAULT_CHAT_FLOW_MODE)
-        max_entries = settings.get("max_history_entries", 5)
-        relevance_threshold = settings.get("relevance_threshold", 0.3)
-        summary_length = settings.get("summary_length", 200)
-
-        # 채팅 흐름 방식에 따라 히스토리 필터링
-        if chat_flow_mode == "relevance":
-            filtered_history = self.chat_flow_manager.relevance_based_filter(
-                history, current_query, max_entries, relevance_threshold
-            )
-        elif chat_flow_mode == "summary":
-            filtered_history = self.chat_flow_manager.summary_based_filter(
-                history, current_query, max_entries, summary_length
-            )
-        elif chat_flow_mode == "hybrid":
-            filtered_history = self.chat_flow_manager.hybrid_filter(
-                history, current_query, max_entries, relevance_threshold, summary_length
-            )
-        else:
-            # 기본값: 최근 N개
-            filtered_history = history[-max_entries:]
-
-        # 대화 내용 구성
-        conversation_parts = []
-        for entry in filtered_history:
-            if entry.get("type") == "summary":
-                conversation_parts.append(f"요약: {entry['response']}")
-            else:
-                conversation_parts.append(f"사용자: {entry['user_query']}")
-                conversation_parts.append(f"상담사: {entry['response']}")
-
-        return "\n".join(conversation_parts)
-
     def generate_response(
         self,
         user_query: str,
         context: str,
         session_id: str = None,
         chat_history: List[Dict[str, Any]] = None,
+        custom_prompt_config: Dict[str, Any] = None,
     ) -> str:
         """컨텍스트를 기반으로 응답을 생성합니다."""
-        print(context)
         try:
             # 세션 기반 또는 전역 히스토리 사용
             if session_id:
                 session = self.session_manager.get_session(session_id)
                 if session:
                     history = session["chat_history"]
-                    settings = session["settings"]
+                    # 세션 설정을 프롬프트 설정에 통합
+                    session_settings = session["settings"]
+                    prompt_config = (
+                        custom_prompt_config or self.prompt_manager.get_config()
+                    )
+
+                    # 세션 설정을 프롬프트 설정에 반영
+                    if "conversation" in prompt_config:
+                        prompt_config["conversation"].update(
+                            {
+                                "max_entries": session_settings.get(
+                                    "max_history_entries", 5
+                                ),
+                                "filter_mode": session_settings.get(
+                                    "chat_flow_mode", "relevance"
+                                ),
+                                "summary_length": session_settings.get(
+                                    "summary_length", 200
+                                ),
+                            }
+                        )
                 else:
                     history = chat_history or []
-                    settings = CHAT_FLOW_MODES[DEFAULT_CHAT_FLOW_MODE]
+                    prompt_config = (
+                        custom_prompt_config or self.prompt_manager.get_config()
+                    )
             else:
                 history = chat_history or self.chat_history
-                settings = CHAT_FLOW_MODES[DEFAULT_CHAT_FLOW_MODE]
+                prompt_config = custom_prompt_config or self.prompt_manager.get_config()
 
-            # 이전 대화 내용 처리
-            conversation_history = self._process_chat_history(
-                history, user_query, settings
+            # 구조화된 프롬프트 생성
+            complete_prompt = self.prompt_manager.build_complete_prompt(
+                user_query=user_query,
+                context=context,
+                conversation_history=history,
+                custom_config=prompt_config,
             )
-
-            # 프롬프트 구성
-            prompt = f"""
-{self.system_prompt}
-
-컨텍스트:
-{context}
-
-이전 대화 내용:
-{conversation_history}
-
-사용자 질문: {user_query}
-
-당신은 다짐, 다짐매니저 운영팀의 친절한 채팅 상담사입니다.
-제공된 컨텍스트와 이전 대화 내용을 참고하여 사용자의 질문에 답변해주세요.
-컨텍스트에 없는 내용은 솔직하게 모른다고 말씀해주세요. 사용자가 물어보지 않은 내용은 말씀하지 마세요.
-이전 대화에서 이미 답변한 내용이 있다면 간단히 언급하고 새로운 정보를 추가로 제공해주세요.
-"""
 
             # API 타입에 따라 응답 생성
             if self.api_type == "google":
-                response = self.model.generate_content(prompt)
+                response = self.model.generate_content(complete_prompt)
                 return response.text
             elif self.api_type == "anthropic":
                 response = self.client.messages.create(
                     model=self.model_name,
                     max_tokens=MAX_TOKENS_PER_RESPONSE,
-                    messages=[{"role": "user", "content": prompt}],
+                    messages=[{"role": "user", "content": complete_prompt}],
                 )
                 return response.content[0].text
 
         except Exception as e:
             print(f"응답 생성 중 오류: {str(e)}")
-            return "죄송합니다. 응답 생성 중 오류가 발생했습니다."
+            return self.prompt_manager.get_fallback_response("error")
 
-    def chat(self, user_query: str, session_id: str = None) -> Dict[str, Any]:
+    def update_prompt_config(self, new_config: Dict[str, Any]):
+        """프롬프트 설정을 업데이트합니다."""
+        self.prompt_manager.update_config(new_config)
+
+    def get_prompt_config(self) -> Dict[str, Any]:
+        """현재 프롬프트 설정을 반환합니다."""
+        return self.prompt_manager.get_config()
+
+    def add_prompt_example(self, user_query: str, assistant_response: str):
+        """프롬프트에 예시를 추가합니다."""
+        current_config = self.prompt_manager.get_config()
+        if "examples" not in current_config:
+            current_config["examples"] = []
+
+        current_config["examples"].append(
+            {"user": user_query, "assistant": assistant_response}
+        )
+
+        self.prompt_manager.update_config(current_config)
+
+    def set_prompt_fallback_response(self, response_type: str, response: str):
+        """폴백 응답을 설정합니다."""
+        current_config = self.prompt_manager.get_config()
+        if "fallback_responses" not in current_config:
+            current_config["fallback_responses"] = {}
+
+        current_config["fallback_responses"][response_type] = response
+        self.prompt_manager.update_config(current_config)
+
+    def chat(
+        self,
+        user_query: str,
+        session_id: str = None,
+        custom_prompt_config: Dict[str, Any] = None,
+    ) -> Dict[str, Any]:
         """사용자 쿼리에 대한 RAG 기반 응답을 생성합니다."""
         try:
             # 1. 관련 컨텍스트 검색
             context = self.retrieve_relevant_context(user_query)
 
             # 2. 응답 생성
-            response = self.generate_response(user_query, context, session_id)
+            response = self.generate_response(
+                user_query,
+                context,
+                session_id,
+                custom_prompt_config=custom_prompt_config,
+            )
 
             # 3. 채팅 엔트리 생성
             chat_entry = {
@@ -556,6 +732,8 @@ class RAGChatbot:
                 "timestamp": datetime.now().isoformat(),
                 "embedding_mode": self.embedding_mode,
                 "api_type": self.api_type,
+                "prompt_config_used": custom_prompt_config
+                or self.prompt_manager.get_config(),
             }
 
             # 4. 세션 또는 전역 히스토리에 추가
@@ -577,16 +755,31 @@ class RAGChatbot:
                 "chat_flow_mode": settings.get(
                     "chat_flow_mode", DEFAULT_CHAT_FLOW_MODE
                 ),
+                "prompt_config": custom_prompt_config
+                or self.prompt_manager.get_config(),
+                "prompt_components": {
+                    "system_role": self.prompt_manager.get_config()
+                    .get("system", {})
+                    .get("role", ""),
+                    "context_weight": self.prompt_manager.get_config()
+                    .get("context", {})
+                    .get("weight", 0.8),
+                    "examples_count": len(
+                        self.prompt_manager.get_config().get("examples", [])
+                    ),
+                },
             }
 
         except Exception as e:
             error_msg = f"채팅 처리 중 오류: {str(e)}"
             print(error_msg)
             return {
-                "response": "죄송합니다. 처리 중 오류가 발생했습니다.",
+                "response": self.prompt_manager.get_fallback_response("error"),
                 "context": "",
                 "success": False,
                 "error": error_msg,
+                "prompt_config": custom_prompt_config
+                or self.prompt_manager.get_config(),
             }
 
     def update_system_prompt(self, new_prompt: str):
@@ -607,3 +800,73 @@ class RAGChatbot:
                 session["chat_history"] = []
         else:
             self.chat_history = []
+
+    def generate_response_stream(
+        self,
+        user_query: str,
+        context: str,
+        session_id: str = None,
+        chat_history: List[Dict[str, Any]] = None,
+        custom_prompt_config: Dict[str, Any] = None,
+    ):
+        """컨텍스트를 기반으로 스트리밍 응답을 생성합니다 (generator)."""
+        try:
+            if session_id:
+                session = self.session_manager.get_session(session_id)
+                if session:
+                    history = session["chat_history"]
+                    session_settings = session["settings"]
+                    prompt_config = (
+                        custom_prompt_config or self.prompt_manager.get_config()
+                    )
+                    if "conversation" in prompt_config:
+                        prompt_config["conversation"].update(
+                            {
+                                "max_entries": session_settings.get(
+                                    "max_history_entries", 5
+                                ),
+                                "filter_mode": session_settings.get(
+                                    "chat_flow_mode", "relevance"
+                                ),
+                                "summary_length": session_settings.get(
+                                    "summary_length", 200
+                                ),
+                            }
+                        )
+                else:
+                    history = chat_history or []
+                    prompt_config = (
+                        custom_prompt_config or self.prompt_manager.get_config()
+                    )
+            else:
+                history = chat_history or self.chat_history
+                prompt_config = custom_prompt_config or self.prompt_manager.get_config()
+
+            complete_prompt = self.prompt_manager.build_complete_prompt(
+                user_query=user_query,
+                context=context,
+                conversation_history=history,
+                custom_config=prompt_config,
+            )
+
+            if self.api_type == "google":
+                # Gemini 스트리밍
+                response = self.model.generate_content(complete_prompt, stream=True)
+                for chunk in response:
+                    yield chunk.text
+            elif self.api_type == "anthropic":
+                # Anthropic Claude 스트리밍
+                stream = self.client.messages.create(
+                    model=self.model_name,
+                    max_tokens=MAX_TOKENS_PER_RESPONSE,
+                    messages=[{"role": "user", "content": complete_prompt}],
+                    stream=True,
+                )
+                for event in stream:
+                    # Claude 3.5 기준: event.type == 'content_block_delta'에 text가 있음
+                    if hasattr(event, "delta") and hasattr(event.delta, "text"):
+                        yield event.delta.text
+                    elif hasattr(event, "text"):
+                        yield event.text
+        except Exception as e:
+            yield f"[스트리밍 오류: {str(e)}]"

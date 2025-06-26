@@ -459,19 +459,26 @@ def main():
             # 사용자 메시지 추가
             st.session_state.messages.append({"role": "user", "content": prompt})
 
-            # 챗봇 응답 생성
+            # 챗봇 응답 스트리밍 생성
             with st.spinner("답변을 생성하는 중..."):
-                response_data = st.session_state.chatbot.chat(
-                    prompt, st.session_state.current_session_id
+                context = st.session_state.chatbot.retrieve_relevant_context(prompt)
+                stream_generator = st.session_state.chatbot.generate_response_stream(
+                    user_query=prompt,
+                    context=context,
+                    session_id=st.session_state.current_session_id,
+                    custom_prompt_config=None,
                 )
+                response_container = st.empty()
+                full_response = ""
+                for chunk in stream_generator:
+                    full_response += chunk
+                    response_container.markdown(full_response)
 
-                if response_data["success"]:
-                    st.session_state.messages.append(
-                        {"role": "assistant", "content": response_data["response"]}
-                    )
-                    st.rerun()  # 페이지 새로고침으로 메시지 표시
-                else:
-                    st.error("응답 생성 중 오류가 발생했습니다.")
+            # 전체 응답을 메시지로 저장
+            st.session_state.messages.append(
+                {"role": "assistant", "content": full_response}
+            )
+            st.rerun()  # 페이지 새로고침으로 메시지 표시
 
 
 if __name__ == "__main__":
