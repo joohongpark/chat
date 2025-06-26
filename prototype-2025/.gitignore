@@ -12,3 +12,5 @@ __pycache__/
 chroma_db/
 .venv
 paraphrase-multilingual-MiniLM-L12-v2/
+model/
+.ipynb_checkpoints/
