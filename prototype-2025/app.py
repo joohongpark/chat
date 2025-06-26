@@ -11,6 +11,8 @@ from config import (
     EMBEDDING_MODES,
     DEFAULT_EMBEDDING_MODE,
     CHROMA_DB_PATH,
+    CHAT_FLOW_MODES,
+    DEFAULT_CHAT_FLOW_MODE,
 )
 import chromadb
 import pandas as pd
@@ -34,6 +36,10 @@ if "selected_api" not in st.session_state:
     st.session_state.selected_api = DEFAULT_API
 if "selected_embedding_mode" not in st.session_state:
     st.session_state.selected_embedding_mode = DEFAULT_EMBEDDING_MODE
+if "current_session_id" not in st.session_state:
+    st.session_state.current_session_id = None
+if "selected_chat_flow_mode" not in st.session_state:
+    st.session_state.selected_chat_flow_mode = DEFAULT_CHAT_FLOW_MODE
 
 
 def check_rag_data_exists(embedding_mode: str):
@@ -58,6 +64,19 @@ def initialize_chatbot(api_type: str, api_key: str, embedding_mode: str):
     except Exception as e:
         st.error(f"챗봇 초기화 중 오류 발생: {str(e)}")
         return False
+
+
+def create_new_session(chatbot: RAGChatbot, chat_flow_mode: str):
+    """새 세션을 생성합니다."""
+    settings = {
+        "chat_flow_mode": chat_flow_mode,
+        "max_history_entries": CHAT_FLOW_MODES[chat_flow_mode]["max_history_entries"],
+        "relevance_threshold": CHAT_FLOW_MODES[chat_flow_mode]["relevance_threshold"],
+        "summary_length": CHAT_FLOW_MODES[chat_flow_mode].get("summary_length", 200),
+    }
+
+    session_id = chatbot.create_session(settings=settings)
+    return session_id
 
 
 def main():
@@ -107,6 +126,127 @@ def main():
             st.info("💡 **로컬 임베딩**: 무료이며 API 키가 필요하지 않습니다.")
         else:
             st.info("💡 **API 임베딩**: 고품질이지만 API 키가 필요합니다.")
+
+        st.divider()
+
+        # 세션 관리 섹션
+        st.header("🗂️ 세션 관리")
+
+        if st.session_state.chatbot:
+            # 현재 세션 정보
+            if st.session_state.current_session_id:
+                session = st.session_state.chatbot.get_session(
+                    st.session_state.current_session_id
+                )
+                if session:
+                    st.success(
+                        f"✅ 현재 세션: {st.session_state.current_session_id[:8]}..."
+                    )
+                    st.write(
+                        f"**생성**: {session['created_at'].strftime('%Y-%m-%d %H:%M')}"
+                    )
+                    st.write(f"**대화 수**: {len(session['chat_history'])}")
+                    st.write(
+                        f"**채팅 흐름**: {CHAT_FLOW_MODES[session['settings']['chat_flow_mode']]['name']}"
+                    )
+                else:
+                    st.warning("⚠️ 현재 세션이 만료되었습니다.")
+                    st.session_state.current_session_id = None
+
+            # 새 세션 생성
+            if st.button("🆕 새 세션 생성"):
+                st.session_state.current_session_id = create_new_session(
+                    st.session_state.chatbot, st.session_state.selected_chat_flow_mode
+                )
+                st.session_state.messages = []
+                st.success("새 세션이 생성되었습니다!")
+                st.rerun()
+
+            # 세션 목록
+            all_sessions = st.session_state.chatbot.get_all_sessions()
+            if all_sessions:
+                st.subheader("📋 세션 목록")
+                for session_info in all_sessions[:5]:  # 최근 5개만 표시
+                    session_id_short = session_info["session_id"][:8]
+                    is_current = (
+                        session_info["session_id"]
+                        == st.session_state.current_session_id
+                    )
+
+                    col1, col2 = st.columns([3, 1])
+                    with col1:
+                        if is_current:
+                            st.write(f"**🟢 {session_id_short}...** (현재)")
+                        else:
+                            st.write(f"⚪ {session_id_short}...")
+                        st.caption(
+                            f"대화 {session_info['chat_count']}개 • {session_info['last_accessed'].strftime('%m-%d %H:%M')}"
+                        )
+
+                    with col2:
+                        if not is_current:
+                            if st.button("선택", key=f"select_{session_id_short}"):
+                                st.session_state.current_session_id = session_info[
+                                    "session_id"
+                                ]
+                                st.session_state.messages = []
+                                st.rerun()
+
+                if len(all_sessions) > 5:
+                    st.caption(f"... 외 {len(all_sessions) - 5}개 세션")
+
+            # 세션 정리
+            if st.button("🧹 만료된 세션 정리"):
+                cleaned_count = st.session_state.chatbot.cleanup_expired_sessions()
+                st.success(f"{cleaned_count}개의 만료된 세션이 정리되었습니다.")
+                st.rerun()
+
+        st.divider()
+
+        # 채팅 흐름 방식 선택
+        st.header("🔄 채팅 흐름")
+        chat_flow_options = {
+            key: value["name"] for key, value in CHAT_FLOW_MODES.items()
+        }
+        selected_chat_flow_mode = st.selectbox(
+            "채팅 흐름 방식",
+            options=list(chat_flow_options.keys()),
+            format_func=lambda x: f"{chat_flow_options[x]} - {CHAT_FLOW_MODES[x]['description']}",
+            index=list(chat_flow_options.keys()).index(
+                st.session_state.selected_chat_flow_mode
+            ),
+        )
+
+        # 선택된 방식의 상세 정보
+        mode_info = CHAT_FLOW_MODES[selected_chat_flow_mode]
+        st.info(f"""
+        **{mode_info["name"]}**
+        {mode_info["description"]}
+        
+        • 최대 히스토리: {mode_info["max_history_entries"]}개
+        • 관련성 임계값: {mode_info.get("relevance_threshold", "N/A")}
+        • 요약 길이: {mode_info.get("summary_length", "N/A")}자
+        """)
+
+        # 설정 적용
+        if st.button("채팅 흐름 설정 적용"):
+            if st.session_state.chatbot and st.session_state.current_session_id:
+                settings = {
+                    "chat_flow_mode": selected_chat_flow_mode,
+                    "max_history_entries": mode_info["max_history_entries"],
+                    "relevance_threshold": mode_info["relevance_threshold"],
+                    "summary_length": mode_info.get("summary_length", 200),
+                }
+                if st.session_state.chatbot.update_session_settings(
+                    st.session_state.current_session_id, settings
+                ):
+                    st.session_state.selected_chat_flow_mode = selected_chat_flow_mode
+                    st.success("채팅 흐름 설정이 적용되었습니다!")
+                    st.rerun()
+                else:
+                    st.error("설정 적용 중 오류가 발생했습니다.")
+            else:
+                st.warning("먼저 세션을 생성해주세요.")
 
         st.divider()
 
@@ -206,6 +346,13 @@ def main():
                 if initialize_chatbot(selected_api, api_key, selected_embedding_mode):
                     st.session_state.selected_api = selected_api
                     st.session_state.selected_embedding_mode = selected_embedding_mode
+
+                    # 새 세션 자동 생성
+                    if not st.session_state.current_session_id:
+                        st.session_state.current_session_id = create_new_session(
+                            st.session_state.chatbot, selected_chat_flow_mode
+                        )
+
                     st.success("챗봇이 성공적으로 설정되었습니다!")
 
         st.divider()
@@ -213,8 +360,10 @@ def main():
         # 대화 초기화
         if st.button("대화 초기화"):
             st.session_state.messages = []
-            if st.session_state.chatbot:
-                st.session_state.chatbot.clear_chat_history()
+            if st.session_state.chatbot and st.session_state.current_session_id:
+                st.session_state.chatbot.clear_chat_history(
+                    st.session_state.current_session_id
+                )
             st.success("대화가 초기화되었습니다!")
 
     # 메인 채팅 영역
@@ -248,13 +397,27 @@ def main():
 
         if st.session_state.chatbot and st.session_state.messages:
             st.subheader("📈 대화 통계")
-            chat_history = st.session_state.chatbot.get_chat_history()
+            chat_history = st.session_state.chatbot.get_chat_history(
+                st.session_state.current_session_id
+            )
             st.metric("총 대화 수", len(chat_history))
 
             # 현재 설정 정보
             st.subheader("⚙️ 현재 설정")
             st.write(f"**LLM**: {SUPPORTED_APIS[selected_api]['name']}")
             st.write(f"**임베딩**: {EMBEDDING_MODES[selected_embedding_mode]['name']}")
+
+            if st.session_state.current_session_id:
+                session = st.session_state.chatbot.get_session(
+                    st.session_state.current_session_id
+                )
+                if session:
+                    st.write(
+                        f"**채팅 흐름**: {CHAT_FLOW_MODES[session['settings']['chat_flow_mode']]['name']}"
+                    )
+                    st.write(
+                        f"**세션 ID**: {st.session_state.current_session_id[:8]}..."
+                    )
 
             st.subheader("🔍 마지막 검색 컨텍스트")
             if chat_history:
@@ -271,7 +434,9 @@ def main():
             1. **API 설정**: LLM API 선택 및 API 키 입력
             2. **임베딩 설정**: 임베딩 모드 선택
             3. **챗봇 초기화**: '챗봇 설정 적용' 버튼 클릭
-            4. **채팅 시작**: 질문 입력 후 Enter
+            4. **세션 관리**: 새 세션 생성 또는 기존 세션 선택
+            5. **채팅 흐름**: 원하는 방식 선택 및 적용
+            6. **채팅 시작**: 질문 입력 후 Enter
             """)
         else:
             st.markdown("""
@@ -279,7 +444,9 @@ def main():
             2. **임베딩 설정**: 임베딩 모드 선택
             3. **데이터 업로드**: 엑셀 파일 업로드 및 처리
             4. **챗봇 초기화**: '챗봇 설정 적용' 버튼 클릭
-            5. **채팅 시작**: 질문 입력 후 Enter
+            5. **세션 관리**: 새 세션 생성 또는 기존 세션 선택
+            6. **채팅 흐름**: 원하는 방식 선택 및 적용
+            7. **채팅 시작**: 질문 입력 후 Enter
             """)
 
     # 사용자 입력 (컬럼 밖에서 처리)
@@ -294,7 +461,9 @@ def main():
 
             # 챗봇 응답 생성
             with st.spinner("답변을 생성하는 중..."):
-                response_data = st.session_state.chatbot.chat(prompt)
+                response_data = st.session_state.chatbot.chat(
+                    prompt, st.session_state.current_session_id
+                )
 
                 if response_data["success"]:
                     st.session_state.messages.append(

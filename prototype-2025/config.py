@@ -49,3 +49,36 @@ DEFAULT_SYSTEM_PROMPT = """당신은 도움이 되는 AI 어시스턴트입니�
 # 검색 설정
 SIMILARITY_THRESHOLD = 0.7
 MAX_SEARCH_RESULTS = 5
+
+# 세션 관리 설정
+DEFAULT_SESSION_TIMEOUT_HOURS = 24  # 세션 만료 시간 (시간)
+MAX_SESSIONS_PER_USER = 10  # 사용자당 최대 세션 수
+
+# 채팅 흐름 방식 설정
+CHAT_FLOW_MODES = {
+    "relevance": {
+        "name": "관련성 기반",
+        "description": "현재 질문과 관련성이 높은 이전 대화만 참조",
+        "max_history_entries": 5,
+        "relevance_threshold": 0.3,
+    },
+    "summary": {
+        "name": "요약 기반",
+        "description": "이전 대화를 요약하여 참조",
+        "max_history_entries": 10,
+        "summary_length": 200,
+    },
+    "hybrid": {
+        "name": "하이브리드",
+        "description": "관련성 기반 + 요약 기반 조합",
+        "max_history_entries": 7,
+        "relevance_threshold": 0.3,
+        "summary_length": 150,
+    },
+}
+
+DEFAULT_CHAT_FLOW_MODE = "relevance"
+
+# 토큰 제한 설정
+MAX_TOKENS_PER_REQUEST = 3000  # 요청당 최대 토큰 수
+MAX_TOKENS_PER_RESPONSE = 1000  # 응답당 최대 토큰 수
