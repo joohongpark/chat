@@ -9,6 +9,7 @@ __pycache__/
 .coverage
 .coverage.*
 .coverage.*
+korean_chromadb/
 chroma_db/
 .venv
 paraphrase-multilingual-MiniLM-L12-v2/
