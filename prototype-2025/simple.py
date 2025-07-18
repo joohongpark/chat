@@ -1,4 +1,4 @@
-import gradio as gr
+import streamlit as st
 import google.generativeai as genai
 import json
 from chromadb import PersistentClient
@@ -35,9 +35,11 @@ def build_prompt(user_sentence, results, prompt_template, rag_template, correcti
         
         for c in corrections:
             correction_formatted = corrections_template.format(
+                index=c.get('index', '?'),
                 morph=c.get('morph', '?'),
                 pos=c.get('pos', '?'),
-                action=c.get('action', '?')
+                action=c.get('action', '?'),
+                annotation=c.get('annotation', '?'),
             )
             corrections_text += correction_formatted + "\n"
         
@@ -45,7 +47,19 @@ def build_prompt(user_sentence, results, prompt_template, rag_template, correcti
         rag_result = rag_template.format(
             i=i,
             doc=doc,
+            wrong_morphs=meta.get('wrong_morphs', ''),
+            wrong_pos=meta.get('wrong_pos', ''),
             error_tags=meta.get('error_tags', ''),
+            국적=meta.get('국적', ''),
+            수집_대상=meta.get('수집 대상', ''),
+            어절=meta.get('어절', ''),
+            자료_유형=meta.get('자료 유형', ''),
+            작문_유형=meta.get('작문 유형', ''),
+            장르=meta.get('장르', ''),
+            주제=meta.get('주제', ''),
+            학습_환경=meta.get('학습 환경', ''),
+            학습자_유형=meta.get('학습자 유형', ''),
+            한국어_등급=meta.get('한국어 등급', ''),
             corrections=corrections_text
         )
         rag_results += rag_result + "\n"
@@ -91,71 +105,100 @@ DEFAULT_PROMPT_TEMPLATE = """학습자 문장: {user_sentence}
 # 기본 RAG 결과 템플릿
 DEFAULT_RAG_TEMPLATE = """[예시 {i}]
 문장: {doc}
+문장 형태소: {wrong_morphs}
+문장 품사: {wrong_pos}
 오류 태그: {error_tags}
+국적: {국적}
+한국어 등급: {한국어_등급}
 {corrections}
 """
 
 # 기본 corrections 템플릿
-DEFAULT_CORRECTIONS_TEMPLATE = " - 오류 형태소: '{morph}' ({pos}) / 오류 유형: {action}"
+DEFAULT_CORRECTIONS_TEMPLATE = " - 오류 형태소: '{morph}' ({pos}) / 오류 유형: {action} / 주석: {annotation}"
 
-# Gradio UI
-with gr.Blocks() as demo:
-    gr.Markdown("# 한국어 학습자 문장 오류 피드백 챗봇")
+# Streamlit UI
+st.title("한국어 학습자 문장 오류 피드백 챗봇")
+
+# 전체 레이아웃을 좌우 2열로 분할
+left_col, right_col = st.columns([1, 1])
+
+with left_col:
+    st.markdown("## 설정")
     
-    with gr.Tab("설정"):
-        with gr.Row():
-            user_input = gr.Textbox(
-                lines=3, 
-                placeholder="한국어 문장을 입력해 보세요...",
-                label="학습자 문장"
-            )
-            n_results = gr.Slider(
-                minimum=1,
-                maximum=10,
-                value=3,
-                step=1,
-                label="검색 결과 수"
-            )
-        
-        gr.Markdown("### 프롬프트 템플릿")
-        prompt_template = gr.Textbox(
-            lines=8,
-            value=DEFAULT_PROMPT_TEMPLATE,
-            label="메인 프롬프트 템플릿",
-            placeholder="프롬프트 템플릿을 입력하세요. {user_sentence}와 {rag_results}를 사용할 수 있습니다."
-        )
-        
-        gr.Markdown("### RAG 결과 템플릿")
-        rag_template = gr.Textbox(
-            lines=5,
-            value=DEFAULT_RAG_TEMPLATE,
-            label="RAG 결과 반복 템플릿",
-            placeholder="각 검색 결과에 대해 반복될 템플릿입니다. {i}, {doc}, {error_tags}, {corrections}를 사용할 수 있습니다."
-        )
-        
-        gr.Markdown("### Corrections 템플릿")
-        corrections_template = gr.Textbox(
-            lines=2,
-            value=DEFAULT_CORRECTIONS_TEMPLATE,
-            label="Corrections 형태소 템플릿",
-            placeholder="각 correction에 대해 반복될 템플릿입니다. {morph}, {pos}, {action}을 사용할 수 있습니다."
-        )
-    
-    with gr.Tab("결과"):
-        with gr.Row():
-            with gr.Column():
-                gr.Markdown("## LLM 응답")
-                llm_output = gr.Textbox(lines=15, label="피드백 결과")
-            with gr.Column():
-                gr.Markdown("## 사용된 프롬프트")
-                raw_prompt = gr.Textbox(lines=15, label="Raw 프롬프트")
-    
-    submit_btn = gr.Button("분석하기", variant="primary")
-    
-    submit_btn.click(
-        fn=chatbot_feedback,
-        inputs=[user_input, prompt_template, rag_template, corrections_template, n_results],
-        outputs=[llm_output, raw_prompt]
+    # 사용자 입력 및 설정
+    user_input = st.text_area(
+        "학습자 문장",
+        placeholder="한국어 문장을 입력해 보세요...",
+        height=100
     )
+    
+    n_results = st.slider(
+        "검색 결과 수",
+        min_value=1,
+        max_value=10,
+        value=3,
+        step=1
+    )
+    
+    st.markdown("### 프롬프트 템플릿")
+    prompt_template = st.text_area(
+        "메인 프롬프트 템플릿",
+        value=DEFAULT_PROMPT_TEMPLATE,
+        height=150,
+        placeholder="프롬프트 템플릿을 입력하세요. {user_sentence}와 {rag_results}를 사용할 수 있습니다."
+    )
+    
+    st.markdown("### RAG 결과 템플릿")
+    rag_template = st.text_area(
+        "RAG 결과 반복 템플릿",
+        value=DEFAULT_RAG_TEMPLATE,
+        height=100,
+        placeholder="각 검색 결과에 대해 반복될 템플릿입니다. {i}, {doc}, {error_tags}, {corrections}를 사용할 수 있습니다."
+    )
+    
+    st.markdown("### Corrections 템플릿")
+    corrections_template = st.text_area(
+        "Corrections 형태소 템플릿",
+        value=DEFAULT_CORRECTIONS_TEMPLATE,
+        height=50,
+        placeholder="각 correction에 대해 반복될 템플릿입니다. {morph}, {pos}, {action}을 사용할 수 있습니다."
+    )
+    
+    # 분석 버튼
+    if st.button("분석하기", type="primary", use_container_width=True):
+        if user_input.strip():
+            with st.spinner("분석 중..."):
+                llm_result, raw_prompt = chatbot_feedback(
+                    user_input, prompt_template, rag_template, corrections_template, n_results
+                )
+                
+                # 결과를 세션 상태에 저장
+                st.session_state.llm_result = llm_result
+                st.session_state.raw_prompt = raw_prompt
+                st.success("분석이 완료되었습니다!")
+        else:
+            st.error("학습자 문장을 입력해주세요.")
 
-demo.launch()
+with right_col:
+    st.markdown("## 분석 결과")
+    
+    if 'llm_result' in st.session_state and 'raw_prompt' in st.session_state:
+        st.markdown("### LLM 응답")
+        st.text_area(
+            "피드백 결과",
+            value=st.session_state.llm_result,
+            height=300,
+            disabled=True,
+            label_visibility="collapsed"
+        )
+        
+        st.markdown("### 사용된 프롬프트")
+        st.text_area(
+            "Raw 프롬프트",
+            value=st.session_state.raw_prompt,
+            height=300,
+            disabled=True,
+            label_visibility="collapsed"
+        )
+    else:
+        st.info("좌측에서 문장을 분석하면 결과가 여기에 표시됩니다.")
