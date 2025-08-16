@@ -5,6 +5,11 @@ from chromadb import PersistentClient
 from sentence_transformers import SentenceTransformer
 import torch
 
+# 비밀번호 설정
+ADMIN_PASSWORD = "change-me"
+# API 키 설정
+GEMINI_API_KEY = ""
+
 # Streamlit 페이지 설정 (맨 처음에 호출해야 함)
 st.set_page_config(
     page_title="한국어 학습자 문장 오류 피드백 챗봇",
@@ -13,7 +18,7 @@ st.set_page_config(
 )
 
 # Gemini API 설정
-genai.configure(api_key='')  # 여기에 실제 키 입력
+genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel('models/gemini-2.0-flash')
 
 # ChromaDB 설정
@@ -252,8 +257,49 @@ DEFAULT_RAG_TEMPLATE = """[예시 {i}]
 # - {annotation}: 오류에 대한 상세한 설명이나 주석
 DEFAULT_CORRECTIONS_TEMPLATE = " - 오류 형태소: '{morph}' ({pos}) / 오류 유형: {action} / 주석: {annotation}"
 
-# Streamlit UI
+
+# 로그인 체크 함수
+def check_password():
+    """비밀번호 인증을 위한 함수"""
+    def password_entered():
+        if st.session_state["password"] == ADMIN_PASSWORD:
+            st.session_state["authenticated"] = True
+            del st.session_state["password"]  # 보안을 위해 비밀번호 삭제
+        else:
+            st.session_state["authenticated"] = False
+
+    # 인증된 상태가 아니면 로그인 화면 표시
+    if "authenticated" not in st.session_state or not st.session_state["authenticated"]:
+        st.title("🔒 한국어 학습자 문장 오류 피드백 챗봇")
+        st.markdown("---")
+        st.markdown("### 접근 권한 인증")
+        st.text_input(
+            "비밀번호를 입력하세요",
+            type="password",
+            on_change=password_entered,
+            key="password",
+            placeholder="비밀번호 입력"
+        )
+        
+        if "authenticated" in st.session_state and not st.session_state["authenticated"]:
+            st.error("❌ 잘못된 비밀번호입니다.")
+
+        st.stop()  # 인증되지 않으면 여기서 실행 중단
+    
+    return True
+
+# 로그인 체크 실행
+check_password()
+
+# Streamlit UI (인증 후에만 실행됨)
 st.title("한국어 학습자 문장 오류 피드백 챗봇")
+
+# 로그아웃 버튼 추가
+col_logout, col_space = st.columns([1, 10])
+with col_logout:
+    if st.button("🚪 로그아웃"):
+        st.session_state["authenticated"] = False
+        st.rerun()
 
 # 전체 레이아웃을 좌우 2열로 분할 (넓은 화면에서는 더 넓게)
 left_col, right_col = st.columns([1, 1])
