@@ -24,7 +24,7 @@ try:
     from opensearchpy import OpenSearch
 
     _opensearch_client = OpenSearch(
-        hosts=[{"host": "172.30.1.81", "port": 9200}],
+        hosts=[{"host": "172.30.1.82", "port": 9200}],
         http_auth=None,
         use_ssl=False,
         verify_certs=False,

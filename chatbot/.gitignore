@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 *.parquet.gzip
+chatbot/*.db
+chatbot/*.db-shm
+chatbot/*.db-wal
