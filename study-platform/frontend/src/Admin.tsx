@@ -314,17 +314,21 @@ export default function Admin() {
         </table>
       </Card>
 
-      {/* 위험 구역 */}
-      <Card className="border-rose-200 p-5">
-        <h2 className="font-bold text-rose-700">🚨 위험 구역</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          사례 지급이 모두 끝난 뒤에만 실행하세요. 모든 전화번호가 참여 코드(P01, P02…)로 바뀌고,
-          전화번호가 담긴 기존 백업 파일도 함께 파기됩니다. 되돌릴 수 없습니다.
-        </p>
-        <div className="mt-3">
-          <Button small variant="danger" onClick={() => setReplaceOpen(true)}>전화번호 → 참여 코드 치환</Button>
+      {/* 위험 구역: 실수 방지를 위해 기본 접힘, 펼쳐야 버튼이 보임 */}
+      <details className="rounded-2xl border border-slate-200 bg-white">
+        <summary className="cursor-pointer select-none rounded-2xl px-5 py-3 text-sm text-slate-400 hover:bg-slate-50 list-none [&::-webkit-details-marker]:hidden">
+          연구 종료 후 개인정보 파기 도구 ▸
+        </summary>
+        <div className="border-t border-slate-100 px-5 py-4">
+          <p className="text-sm text-slate-500">
+            사례 지급이 모두 끝난 뒤에만 실행하세요. 모든 전화번호가 참여 코드(P01, P02…)로 바뀌고,
+            전화번호가 담긴 기존 백업 파일도 함께 파기됩니다. 되돌릴 수 없습니다.
+          </p>
+          <div className="mt-3">
+            <Button small variant="danger" onClick={() => setReplaceOpen(true)}>전화번호 → 참여 코드 치환</Button>
+          </div>
         </div>
-      </Card>
+      </details>
 
       {/* 치환 확인 */}
       {replaceOpen && (
