@@ -1,0 +1,29 @@
+{
+  "_note": "쓰기 활동 주제. 논문 3.5의 주제와 순서 그대로. 순서를 바꾸려면 배열 순서를 바꾸면 됨.",
+  "topics": [
+    {
+      "id": "self_family",
+      "title": { "ko": "자기소개와 가족", "en": "Introducing yourself and your family" },
+      "guide": {
+        "ko": "자신과 가족을 소개하는 글을 5~6문장으로 써 보세요. 이름, 나라, 가족에 대해 쓸 수 있어요.",
+        "en": "Write 5-6 sentences introducing yourself and your family. You can write about your name, your country, and your family."
+      }
+    },
+    {
+      "id": "daily_routine",
+      "title": { "ko": "하루 일과", "en": "Your daily routine" },
+      "guide": {
+        "ko": "나의 하루에 대해 5~6문장으로 써 보세요. 아침, 학교, 저녁에 무엇을 하는지 쓸 수 있어요.",
+        "en": "Write 5-6 sentences about your day. You can write about what you do in the morning, at school, and in the evening."
+      }
+    },
+    {
+      "id": "weekend_hobby",
+      "title": { "ko": "주말 활동과 취미", "en": "Weekend activities and hobbies" },
+      "guide": {
+        "ko": "주말에 하는 일과 취미에 대해 5~6문장으로 써 보세요. 무엇을 좋아하는지, 주말에 어디에 가는지 쓸 수 있어요.",
+        "en": "Write 5-6 sentences about your weekends and hobbies. You can write about what you like and where you go on weekends."
+      }
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "_note": "동의 화면 문구. 연구참여설명서_동의문항_학습자용_한영_20260831 (2).docx 확정본에서 추출. 빈칸([사례 내용과 금액] 등)은 확정 시 이 파일만 수정하면 됨.",
+  "title": { "ko": "연구 참여 설명서 및 동의서", "en": "Research Participant Information Sheet and Consent Form" },
+  "header": [
+    { "ko": "■ 연구 주제: 한국어 쓰기 피드백을 위한 생성형 AI 기반 쓰기 피드백 챗봇 개발 탐색 연구", "en": "Research topic: An Exploratory Study on the Development of a Generative AI-Based Writing Feedback Chatbot for Korean Writing Feedback" },
+    { "ko": "■ 연구자: 채민영 (고려대학교 교육대학원 한국어교육전공 석사과정, 지도교수: 이영제)", "en": "Researcher: Minyoung Chae (M.A. student, Korean Language Education, Graduate School of Education, Korea University; Advisor: Prof. Young-je Lee)" },
+    { "ko": "■ 연락처: researcher@example.org", "en": "Contact: researcher@example.org" }
+  ],
+  "intro": {
+    "ko": "이 안내문은 본 연구가 왜 수행되고, 연구 참여자의 정보가 어떻게 사용될지, 본 연구 참여로 인해 예상되는 이익이나 위험 또는 불편함은 무엇인지에 대해 알려 드리고자 합니다. 궁금한 점이 있거나 분명하지 않은 점이 있으면 언제든지 질문하여 주시기 바랍니다.",
+    "en": "This document explains why this study is conducted, how your information will be used, and the expected benefits, risks, or inconveniences of participation. If anything is unclear or you have questions, please ask at any time."
+  },
+  "sections": [
+    {
+      "heading": { "ko": "연구 목적 및 절차", "en": "Purpose and Procedures" },
+      "body": {
+        "ko": "이 연구는 한국어를 배우는 학생의 쓰기를 돕는 AI 챗봇을 개발하고 검토하는 연구입니다. 학생이 챗봇을 사용하며 글을 쓰고 고쳐 쓰는 활동을 한 뒤, 쓰기에 대한 자신감(쓰기 효능감)이 어떻게 달라지는지 알아보는 것이 목적입니다.\n모든 활동은 온라인으로 진행되며, 정해진 시간과 장소는 없습니다. 전체 참여 기간은 7~14일이고, 다음 순서로 참여합니다.\n① 사전 설문: 쓰기에 대한 생각을 묻는 설문에 답합니다. (약 10분)\n② 쓰기 활동(3회): 정해진 주제(자기소개와 가족, 하루 일과, 주말 활동과 취미)로 5~6문장의 짧은 글을 씁니다. 글을 챗봇에 입력하면 챗봇이 고칠 부분과 예시를 알려주고, 그것을 보고 자신의 글을 다시 고쳐 씁니다. (1회에 약 20분)\n③ 사후 설문: 마지막 쓰기 활동이 끝난 뒤 24시간 안에, 사전 설문과 같은 설문에 다시 답합니다. (약 10분)\n전체 소요 시간은 모두 합하여 약 1시간 20분입니다.",
+        "en": "This study develops and examines an AI chatbot that helps students learning Korean with their writing. Its purpose is to explore how students' confidence in writing (writing self-efficacy) changes after writing and revising with the chatbot.\nAll activities are conducted online, with no fixed time or place. The total participation period is 7-14 days, in the following order:\n① Pre-survey: Answer questions about your thoughts on writing. (About 10 min.)\n② Writing sessions (3 times): Write a short text of 5-6 sentences on the given topics (introducing yourself and your family; your daily routine; weekend activities and hobbies). Enter your text into the chatbot; it will show what to correct with examples, and you revise your own text using the feedback. (About 20 min. per session.)\n③ Post-survey: Within 24 hours after the last writing session, answer the same survey again. (About 10 min.)\nThe total time required is about 1 hour and 20 minutes."
+      }
+    },
+    {
+      "heading": { "ko": "참여 대상", "en": "Who Can Participate" },
+      "body": {
+        "ko": "참여 대상은 한국어 실력이 TOPIK 1~2급 또는 이에 상응하는 초급 수준이고, 이 안내문의 내용을 이해하고 자발적으로 참여에 동의한 외국인 학생입니다. 한국어가 모국어인 사람과 한국어 실력이 중급(TOPIK 3급) 이상인 사람은 참여할 수 없습니다.",
+        "en": "Eligible participants are international students at beginner level (TOPIK Level 1-2 or equivalent) who understand this document and voluntarily agree to participate. Native Korean speakers and learners at intermediate level (TOPIK Level 3) or above cannot participate."
+      }
+    },
+    {
+      "heading": { "ko": "위험 및 이익", "en": "Risks and Benefits" },
+      "body": {
+        "ko": "본 연구는 온라인 설문과 쓰기 활동으로만 이루어져 있어 특별한 위험이나 부작용은 없습니다. 활동에 시간이 들어 피로를 느낄 수 있으며, 이 경우 언제든지 쉬었다가 이어서 참여할 수 있습니다. 연구 참여로 얻는 직접적인 이익은 없지만, 챗봇에게 한국어 쓰기 피드백을 받는 경험을 할 수 있고, 귀하가 제공하는 정보는 한국어 쓰기 교육에 대한 이해를 넓히는 데 기여할 것입니다.",
+        "en": "This study consists only of online surveys and writing activities, and no particular risks or side effects are expected. You may feel tired because the activities take time; in that case, you may rest at any time and continue later. There is no direct benefit from participating, but you can experience receiving Korean writing feedback from a chatbot, and the information you provide will contribute to the understanding of Korean writing education."
+      }
+    },
+    {
+      "heading": { "ko": "보상 및 비용", "en": "Reward and Costs" },
+      "body": {
+        "ko": "모든 활동(설문 2회, 쓰기 활동 3회)을 완료하신 분께는 [사례 내용과 금액]을 [지급 방법]으로 드립니다. 사례는 모든 활동을 완료하신 분께만 드립니다. 연구 참여에 특별한 비용은 들지 않습니다.",
+        "en": "Participants who complete all activities (two surveys and three writing sessions) will receive [reward details and amount] via [payment method]. The reward is provided only to those who complete all activities. Participation involves no cost to you."
+      }
+    },
+    {
+      "heading": { "ko": "비밀 보장 및 자료 관리", "en": "Confidentiality and Data Management" },
+      "body": {
+        "ko": "본 연구에서 수집하는 정보는 설문 응답(사전, 사후), 챗봇과 주고받은 대화 기록(귀하가 쓴 문장, 챗봇의 피드백, 고쳐 쓴 문장), 배경 정보(모국어, 한국어 학습 기간, TOPIK 급수), 그리고 사례 지급을 위한 연락처입니다. 이름, 학번 등 개인을 식별할 수 있는 정보는 수집하지 않으며, 자료는 참여자 번호로 익명 처리하여 관리합니다.\n모든 정보는 개인정보보호법에 따라 비밀이 보장되며, 암호화하여 연구자의 잠금장치가 있는 컴퓨터에 보관하고 연구자와 지도교수만 열람할 수 있습니다. 연구 결과는 학위논문 또는 학술지 논문으로 발표될 수 있으며, 이 경우에도 개인을 식별할 수 있는 정보는 사용되지 않습니다. 연구자료는 생명윤리 및 안전에 관한 법률 시행규칙에 따라 연구 종료 후 3년간 보관한 뒤 복구할 수 없는 방법으로 폐기합니다. 사례 지급을 위한 연락처는 지급 후 즉시 폐기하며, 연구 자료와 분리하여 관리합니다.",
+        "en": "The information collected in this study is: your survey responses (pre and post), your conversation records with the chatbot (your sentences, the chatbot's feedback, and your revised sentences), background information (first language, length of Korean study, TOPIK level), and contact information for the reward. Identifiable information such as your name or student ID is not collected, and the data are anonymized with participant numbers.\nAll information is kept confidential under the Personal Information Protection Act, stored encrypted on the researcher's password-protected computer, and accessible only to the researcher and the advisor. The results may be published as a thesis or in academic journals; even then, no identifiable information will be used. In accordance with the Enforcement Rule of the Bioethics and Safety Act, the research data will be kept for three years after the end of the study and then destroyed in an unrecoverable manner. Contact information for the reward will be destroyed immediately after payment and managed separately from the research data."
+      }
+    },
+    {
+      "heading": { "ko": "참여 및 중지", "en": "Participation and Withdrawal" },
+      "body": {
+        "ko": "본 연구는 자발적으로 참여를 원하는 분에 한하여 진행됩니다. 참여에 동의한 경우라도 연구가 진행되는 동안 언제든지 참여를 중단할 수 있습니다. 연구에 참여하지 않거나 중간에 그만두더라도 어떠한 불이익도 없습니다. 참여 중단을 원하시면 위 연락처로 연구자에게 알려 주십시오. 중단 시 그때까지 수집된 자료는 즉시 폐기됩니다.",
+        "en": "This study proceeds only with those who voluntarily wish to participate. Even after agreeing, you may stop participating at any time during the study. There is no disadvantage for not participating or for stopping partway. If you wish to stop, please contact the researcher at the address above; the data collected up to that point will be destroyed immediately."
+      }
+    },
+    {
+      "heading": { "ko": "연구 문의", "en": "Questions" },
+      "body": {
+        "ko": "본 연구에 대해 궁금한 점이나 연구 참여자로서의 권리에 대한 질문은 언제든지 연구자 채민영(researcher@example.org)에게 문의할 수 있습니다.",
+        "en": "You may contact the researcher, Minyoung Chae (researcher@example.org), at any time with questions about this study or about your rights as a research participant."
+      }
+    }
+  ],
+  "confirm_heading": { "ko": "동의 확인", "en": "Confirmation of Consent" },
+  "confirm_items": [
+    { "id": "c1", "ko": "본인은 위의 연구 참여 설명을 읽었고, 내용을 충분히 이해하였습니다.", "en": "I have read the study information above and fully understood its contents." },
+    { "id": "c2", "ko": "본인은 연구 목적을 위해 자발적으로 연구에 참여합니다.", "en": "I voluntarily participate in this study for its research purposes." },
+    { "id": "c3", "ko": "본인은 원하지 않을 경우 언제든지 연구 참여를 거절할 수 있으며, 이에 따른 어떠한 불이익도 본인에게 없음을 알고 있습니다.", "en": "I know that I may refuse to participate at any time if I do not wish to, without any disadvantage to me." },
+    { "id": "c4", "ko": "본인은 연구 진행의 윤리적 측면이나 연구 참여자의 권리에 대해 질문이 있는 경우 연락할 수 있는 연구자와 연락처를 알고 있습니다.", "en": "I know that I can contact the researcher if I have questions about the ethical aspects of this study or my rights as a research participant." },
+    { "id": "c5", "ko": "본인은 나의 설문 응답과 챗봇 대화 기록이 위에 설명된 대로 연구에 사용되는 것에 동의하며, 연구에 자발적으로 참여하는 것에 동의합니다.", "en": "I agree that my survey responses and chatbot conversation records will be used as described above, and I agree to participate in this study voluntarily." }
+  ],
+  "privacy": {
+    "title": { "ko": "개인정보 수집 및 이용 동의", "en": "Consent to the Collection and Use of Personal Information" },
+    "intro": {
+      "ko": "본 연구는 연구 수행과 사례 지급을 위해 아래와 같이 개인정보를 수집하고 이용합니다.",
+      "en": "This study collects and uses personal information as described below, for conducting the research and providing the reward."
+    },
+    "table": [
+      {
+        "items": { "ko": "모국어, 한국어 학습 기간, TOPIK 급수", "en": "First language, length of Korean study, TOPIK level" },
+        "purpose": { "ko": "연구 수행 및 논문 작성", "en": "Conducting the research and writing the thesis" },
+        "retention": { "ko": "연구 종료 후 3년간 보관 후 폐기", "en": "Kept for 3 years after the end of the study, then destroyed" }
+      },
+      {
+        "items": { "ko": "휴대폰 번호", "en": "Mobile phone number" },
+        "purpose": { "ko": "연구 참여 사례 지급", "en": "Providing the participation reward" },
+        "retention": { "ko": "사례 지급 후 즉시 폐기", "en": "Destroyed immediately after the reward is provided" }
+      }
+    ],
+    "notes": {
+      "ko": "수집된 개인정보는 개인정보보호법에 따라 관리되며, 위 목적 이외의 용도로는 사용되지 않습니다. 연구 결과가 학위논문 또는 학술지 논문으로 발표되는 경우에도 개인을 식별할 수 있는 정보는 사용되지 않습니다.\n귀하는 개인정보 수집 및 이용에 대한 동의를 거부할 수 있습니다. 다만 동의하지 않을 경우 연구 참여가 어려울 수 있습니다.",
+      "en": "The collected personal information is managed under the Personal Information Protection Act and is not used for any purpose other than those above. Even when the results are published as a thesis or in academic journals, no identifiable information will be used.\nYou may refuse to consent to the collection and use of personal information. However, if you do not consent, participation in the study may not be possible."
+    },
+    "question": {
+      "ko": "위와 같이 개인정보를 수집하고 이용하는 것에 동의하십니까?",
+      "en": "Do you agree to the collection and use of personal information as described above?"
+    }
+  },
+  "final_question": {
+    "ko": "위의 내용을 모두 읽고 이해했으며, 이 연구에 참여하는 것에 동의합니까?",
+    "en": "Have you read and understood all of the above, and do you agree to participate in this study?"
+  }
+}

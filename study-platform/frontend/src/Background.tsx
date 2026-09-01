@@ -1,0 +1,68 @@
+import { useState } from "react";
+import { post, useT, Content } from "./lib";
+import { Button, Card, ChoiceRow, ErrorNote } from "./ui";
+
+export default function Background({
+  content, onDone,
+}: { content: Content; onDone: () => Promise<void> }) {
+  const t = useT();
+  const bg = content.survey.background;
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const ready = bg.questions.every((q: any) => (answers[q.id] ?? "").trim() !== "");
+
+  const submit = async () => {
+    setErr("");
+    setBusy(true);
+    try {
+      await post("/api/background", {
+        native_korean: answers["native_korean"],
+        first_language: answers["first_language"] ?? "",
+        learn_period: answers["learn_period"] ?? "",
+        topik: answers["topik"] ?? "",
+      });
+      await onDone();
+    } catch (e: any) {
+      setErr(e.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-5">
+      <h1 className="text-lg font-bold">{t(bg.heading)}</h1>
+      <div className="mt-4 space-y-6">
+        {bg.questions.map((q: any) => (
+          <div key={q.id}>
+            <p className="font-semibold text-[15px]">{t(q.text)}</p>
+            {q.type === "choice" ? (
+              <div className="mt-2 space-y-2">
+                {q.options.map((o: any) => (
+                  <ChoiceRow key={o.value} selected={answers[q.id] === o.value}
+                    onSelect={() => setAnswers((p) => ({ ...p, [q.id]: o.value }))}>
+                    {t(o)}
+                  </ChoiceRow>
+                ))}
+              </div>
+            ) : (
+              <input
+                value={answers[q.id] ?? ""}
+                onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))}
+                placeholder={t(q.placeholder)}
+                className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-[15px] focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 space-y-3">
+        {err && <ErrorNote msg={err} />}
+        <Button full disabled={!ready || busy} onClick={submit}>
+          {busy ? t({ ko: "저장 중…", en: "Saving…" }) : t({ ko: "다음", en: "Next" })}
+        </Button>
+      </div>
+    </Card>
+  );
+}

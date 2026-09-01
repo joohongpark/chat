@@ -1,0 +1,730 @@
+"""학습자 실험 플랫폼 백엔드.
+
+동의 → 배경 정보 + 사전 설문 → 쓰기 활동 3회(초고 → 피드백 → 자유 질문 → 수정고)
+→ 사후 설문의 참여자 여정과 관리자 대시보드 API를 제공한다.
+
+피드백 파이프라인(RAG 검색 → 프롬프트 템플릿 → Gemini 호출)은
+chatbot/app.py의 로직을 그대로 이식했으며, rag.py와 프롬프트.json은
+원본의 바이트 동일 복사본이다. 모델명만 설정(model_name)으로 뺐다.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
+import json
+import os
+import re
+import secrets
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Optional
+from zoneinfo import ZoneInfo
+
+BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from google import genai
+from google.genai import types
+from pydantic import BaseModel
+
+import db
+from rag import get_rag_examples
+
+KST = ZoneInfo("Asia/Seoul")
+SESSION_COUNT = 3
+MAX_TURNS_CONTEXT = 20  # 최근 20턴(10 user + 10 model)만 Gemini에 전송 (chatbot과 동일)
+
+# --- DB ---
+db.init_db(BASE / "study.db", BASE / "backups")
+
+# --- 관리자 비밀번호: 환경변수 ADMIN_PASSWORD 우선, 없으면 admin_secret 파일(권한 600) ---
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
+if not ADMIN_PASSWORD:
+    secret_file = BASE / "admin_secret"
+    if secret_file.exists():
+        ADMIN_PASSWORD = secret_file.read_text(encoding="utf-8").strip()
+if not ADMIN_PASSWORD:
+    print("WARNING: 관리자 비밀번호가 없습니다 (ADMIN_PASSWORD 또는 backend/admin_secret). /admin 사용 불가.")
+
+admin_tokens: set[str] = set()
+
+# --- Gemini ---
+api_key = os.environ.get("GEMINI_API_KEY")
+if not api_key:
+    print("WARNING: GEMINI_API_KEY not set. 피드백 요청이 실패합니다.")
+    client = None
+else:
+    client = genai.Client(api_key=api_key)
+
+# --- 프롬프트 (chatbot과 동일 파일) ---
+with open(BASE / "프롬프트.json", "r", encoding="utf-8") as f:
+    prompt_config = json.load(f)
+system_instruction = next(m["content"] for m in prompt_config["messages"] if m["role"] == "system")
+user_template = next(m["content"] for m in prompt_config["messages"] if m["role"] == "user")
+decoding = prompt_config["decoding"]
+
+# --- 콘텐츠 ---
+def _load_content(name: str) -> dict:
+    with open(BASE / "content" / name, "r", encoding="utf-8") as fp:
+        return json.load(fp)
+
+CONSENT = _load_content("consent.json")
+SURVEY = _load_content("survey.json")
+TOPICS = _load_content("topics.json")["topics"]
+
+app = FastAPI()
+
+
+# ---------------------------------------------------------------------------
+# 공통
+# ---------------------------------------------------------------------------
+
+def normalize_phone(raw: str) -> str:
+    digits = re.sub(r"\D", "", raw or "")
+    if digits.startswith("82") and len(digits) >= 11:
+        digits = "0" + digits[2:]
+    return digits
+
+
+def valid_phone(phone: str) -> bool:
+    return 8 <= len(phone) <= 15
+
+
+def kst_iso(ts: Optional[float]) -> Optional[str]:
+    if not ts:
+        return None
+    return datetime.fromtimestamp(ts, KST).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def require_participant(authorization: Optional[str]) -> dict:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
+    pid = db.get_token_participant(authorization.removeprefix("Bearer "))
+    if not pid:
+        raise HTTPException(status_code=401, detail="세션이 만료되었습니다. 전화번호로 다시 시작해 주세요.")
+    p = db.get_participant(pid)
+    if not p:
+        raise HTTPException(status_code=401, detail="참여자 정보를 찾을 수 없습니다.")
+    return p
+
+
+def require_admin(authorization: Optional[str]) -> None:
+    if not ADMIN_PASSWORD:
+        raise HTTPException(status_code=503, detail="관리자 비밀번호가 설정되지 않았습니다.")
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="관리자 인증이 필요합니다.")
+    if authorization.removeprefix("Bearer ") not in admin_tokens:
+        raise HTTPException(status_code=401, detail="유효하지 않은 관리자 토큰입니다.")
+
+
+def settings_dict() -> dict:
+    s = db.get_settings()
+    return {
+        "min_gap_days": int(s.get("min_gap_days", "3")),
+        "post_deadline_hours": int(s.get("post_deadline_hours", "24")),
+        "recruitment_open": s.get("recruitment_open", "1") == "1",
+        "draft_min_chars": int(s.get("draft_min_chars", "30")),
+        "draft_max_chars": int(s.get("draft_max_chars", "800")),
+        "model_name": s.get("model_name", "gemini-2.5-flash"),
+    }
+
+
+def next_session_open_at(last_completed_ts: float, gap_days: int) -> float:
+    """이전 활동 완료일 + gap_days일의 KST 자정(그날 0시)에 열림."""
+    if gap_days <= 0:
+        return last_completed_ts
+    d = datetime.fromtimestamp(last_completed_ts, KST).date() + timedelta(days=gap_days)
+    return datetime(d.year, d.month, d.day, tzinfo=KST).timestamp()
+
+
+def participant_state(p: dict) -> dict:
+    """참여자의 현재 여정 상태를 계산해 프런트가 그대로 그릴 수 있는 형태로 반환."""
+    s = settings_dict()
+    sessions = db.list_sessions(p["id"])
+    pre = db.get_survey(p["id"], "pre")
+    post = db.get_survey(p["id"], "post")
+    done_sessions = [x for x in sessions if x["stage"] == "done"]
+    in_progress = next((x for x in sessions if x["stage"] != "done"), None)
+
+    now = time.time()
+    step = "home"
+    next_open_ts: Optional[float] = None
+    post_deadline_ts: Optional[float] = None
+
+    if p["ineligible"]:
+        step = "ineligible"
+    elif p["background_at"] is None:
+        step = "background"
+    elif pre is None:
+        step = "pre_survey"
+    elif post is not None:
+        step = "done"
+    elif len(done_sessions) >= SESSION_COUNT:
+        step = "post_survey"
+        last = max(x["completed_at"] for x in done_sessions)
+        post_deadline_ts = last + s["post_deadline_hours"] * 3600
+    elif in_progress is not None:
+        step = "session"
+    else:
+        # 다음 활동 오픈 여부
+        if done_sessions:
+            last = max(x["completed_at"] for x in done_sessions)
+            next_open_ts = next_session_open_at(last, s["min_gap_days"])
+            step = "session_ready" if now >= next_open_ts else "session_locked"
+        else:
+            step = "session_ready"
+
+    next_no = len(done_sessions) + 1
+    return {
+        "step": step,
+        "phone_tail": p["phone"][-4:],
+        "lang": p["lang"],
+        "sessions_done": len(done_sessions),
+        "session_count": SESSION_COUNT,
+        "next_session_no": next_no if next_no <= SESSION_COUNT else None,
+        "next_topic": TOPICS[next_no - 1]["title"] if next_no <= SESSION_COUNT else None,
+        "in_progress_session_id": in_progress["id"] if in_progress else None,
+        "next_open_at": kst_iso(next_open_ts),
+        "post_deadline": kst_iso(post_deadline_ts),
+        "post_deadline_passed": bool(post_deadline_ts and now > post_deadline_ts),
+        "pre_done": pre is not None,
+        "post_done": post is not None,
+        "session_dates": [kst_iso(x["completed_at"]) for x in done_sessions],
+        "draft_min_chars": s["draft_min_chars"],
+        "draft_max_chars": s["draft_max_chars"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# 피드백 파이프라인 (chatbot/app.py의 chat 핸들러 로직 그대로)
+# ---------------------------------------------------------------------------
+
+def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
+    if not client:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY가 설정되지 않았습니다.")
+
+    rag_examples = get_rag_examples(learner_text)
+    user_message = (
+        user_template
+        .replace("{{learner_text}}", learner_text)
+        .replace("{{rag_examples}}", rag_examples)
+        .replace("{{task_topic}}", topic_ko or "(없음)")
+    )
+
+    # 이전 대화 이력 (notice 제외, 최근 MAX_TURNS_CONTEXT 턴만)
+    turns = [m for m in db.get_messages(session_id) if m["kind"] != "notice"]
+    history = turns[-MAX_TURNS_CONTEXT:]
+    contents = [
+        types.Content(role=t["role"], parts=[types.Part(text=t["text"])])
+        for t in history
+    ]
+    contents.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
+
+    model_name = settings_dict()["model_name"]
+    print(f"[FEEDBACK] session={session_id} model={model_name} history={len(history)} text={learner_text!r}")
+
+    try:
+        response = client.models.generate_content(
+            model=model_name,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=decoding["temperature"],
+                top_p=decoding["top_p"],
+                max_output_tokens=decoding["max_tokens"],
+            ),
+        )
+        feedback = response.text
+        if not feedback:
+            raise ValueError("빈 응답")
+    except Exception as e:
+        print(f"[FEEDBACK ERROR] {e}")
+        raise HTTPException(status_code=502, detail=f"피드백 생성 중 오류가 발생했습니다: {e}")
+
+    return_kind = "question" if any(m["kind"] == "draft" for m in turns) else "draft"
+    db.append_message(session_id, role="user", kind=return_kind, text=user_message,
+                      learner_text=learner_text, rag_examples=rag_examples)
+    db.append_message(session_id, role="model", kind="feedback", text=feedback)
+    return feedback
+
+
+# ---------------------------------------------------------------------------
+# 참여자 API
+# ---------------------------------------------------------------------------
+
+class EntryRequest(BaseModel):
+    phone: str
+
+
+class RegisterRequest(BaseModel):
+    phone: str
+    consent_answers: dict
+    lang: str = "ko"
+
+
+class BackgroundRequest(BaseModel):
+    native_korean: str
+    first_language: str = ""
+    learn_period: str = ""
+    topik: str = ""
+
+
+class SurveyRequest(BaseModel):
+    kind: str
+    answers: dict
+
+
+class TextRequest(BaseModel):
+    text: str
+
+
+class LangRequest(BaseModel):
+    lang: str
+
+
+@app.get("/api/health")
+async def health():
+    return {"ok": True}
+
+
+@app.get("/api/content")
+async def content():
+    return {"consent": CONSENT, "survey": SURVEY, "topics": TOPICS}
+
+
+@app.post("/api/entry")
+async def entry(req: EntryRequest):
+    phone = normalize_phone(req.phone)
+    if not valid_phone(phone):
+        raise HTTPException(status_code=422, detail="전화번호를 다시 확인해 주세요.")
+    p = db.get_participant_by_phone(phone)
+    if p:
+        if p["phone_replaced"]:
+            raise HTTPException(status_code=410, detail="연구 참여가 종료되었습니다.")
+        token = secrets.token_urlsafe(32)
+        db.create_token(token, p["id"])
+        return {"status": "existing", "token": token, "state": participant_state(p)}
+    if not settings_dict()["recruitment_open"]:
+        return {"status": "closed"}
+    return {"status": "new"}
+
+
+@app.post("/api/register")
+async def register(req: RegisterRequest):
+    if not settings_dict()["recruitment_open"]:
+        raise HTTPException(status_code=403, detail="지금은 새로운 참여를 받지 않습니다.")
+    phone = normalize_phone(req.phone)
+    if not valid_phone(phone):
+        raise HTTPException(status_code=422, detail="전화번호를 다시 확인해 주세요.")
+    if db.get_participant_by_phone(phone):
+        raise HTTPException(status_code=409, detail="이미 등록된 전화번호입니다. 처음 화면에서 다시 시작해 주세요.")
+
+    # 동의 검증: 확인 문항 5개 + 개인정보 동의 + 최종 동의 모두 참이어야 함
+    a = req.consent_answers
+    required = [item["id"] for item in CONSENT["confirm_items"]] + ["privacy", "agree"]
+    if not all(a.get(k) is True for k in required):
+        raise HTTPException(status_code=422, detail="모든 동의 항목을 확인해 주세요.")
+
+    lang = req.lang if req.lang in ("ko", "en") else "ko"
+    p = db.create_participant(phone, a, lang)
+    token = secrets.token_urlsafe(32)
+    db.create_token(token, p["id"])
+    return {"status": "registered", "token": token, "state": participant_state(p)}
+
+
+@app.get("/api/me")
+async def me(authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    return {"state": participant_state(p)}
+
+
+@app.post("/api/lang")
+async def set_lang(req: LangRequest, authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    if req.lang in ("ko", "en"):
+        db.set_lang(p["id"], req.lang)
+    return {"ok": True}
+
+
+@app.post("/api/background")
+async def background(req: BackgroundRequest, authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    if p["background_at"] is not None:
+        raise HTTPException(status_code=409, detail="이미 응답했습니다.")
+    native = req.native_korean == "yes"
+    db.set_background(p["id"], req.first_language.strip(), req.learn_period, req.topik, native)
+    return {"state": participant_state(db.get_participant(p["id"]))}
+
+
+@app.post("/api/survey")
+async def survey(req: SurveyRequest, authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    if p["ineligible"]:
+        raise HTTPException(status_code=403, detail="참여 대상이 아닙니다.")
+    state = participant_state(p)
+    if req.kind == "pre":
+        if state["step"] != "pre_survey":
+            raise HTTPException(status_code=409, detail="지금은 사전 설문 단계가 아닙니다.")
+        required = [i["id"] for i in SURVEY["efficacy"]["items"]]
+    elif req.kind == "post":
+        if state["step"] != "post_survey":
+            raise HTTPException(status_code=409, detail="지금은 사후 설문 단계가 아닙니다.")
+        required = [i["id"] for i in SURVEY["efficacy"]["items"]] + \
+                   [i["id"] for i in SURVEY["post_extra"]["items"] if i["type"] == "likert"]
+    else:
+        raise HTTPException(status_code=422, detail="알 수 없는 설문 종류입니다.")
+
+    missing = [k for k in required if req.answers.get(k) is None]
+    if missing:
+        raise HTTPException(status_code=422, detail="응답하지 않은 문항이 있습니다.")
+    db.save_survey(p["id"], req.kind, req.answers)
+    return {"state": participant_state(db.get_participant(p["id"]))}
+
+
+@app.post("/api/session/start")
+async def session_start(authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    state = participant_state(p)
+    if state["step"] == "session" and state["in_progress_session_id"]:
+        sid = state["in_progress_session_id"]
+    elif state["step"] == "session_ready":
+        no = state["next_session_no"]
+        topic = TOPICS[no - 1]
+        sess = db.create_session(p["id"], no, topic["id"])
+        sid = sess["id"]
+    elif state["step"] == "session_locked":
+        raise HTTPException(status_code=409, detail=f"다음 쓰기 활동은 {state['next_open_at']}부터 할 수 있습니다.")
+    else:
+        raise HTTPException(status_code=409, detail="지금은 쓰기 활동 단계가 아닙니다.")
+    return await session_detail(sid, authorization)
+
+
+@app.get("/api/session/{sid}")
+async def session_detail(sid: str, authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    sess = db.get_session(sid, p["id"])
+    if not sess:
+        raise HTTPException(status_code=404, detail="활동을 찾을 수 없습니다.")
+    topic = next(t for t in TOPICS if t["id"] == sess["topic_id"])
+    msgs = [
+        {"role": m["role"], "kind": m["kind"],
+         "text": m["learner_text"] if m["role"] == "user" and m["learner_text"] else m["text"],
+         "at": kst_iso(m["created_at"])}
+        for m in db.get_messages(sid)
+    ]
+    s = settings_dict()
+    return {
+        "id": sid, "session_no": sess["session_no"], "stage": sess["stage"],
+        "topic": topic, "messages": msgs,
+        "draft_min_chars": s["draft_min_chars"], "draft_max_chars": s["draft_max_chars"],
+    }
+
+
+@app.post("/api/session/{sid}/draft")
+async def session_draft(sid: str, req: TextRequest, authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    sess = db.get_session(sid, p["id"])
+    if not sess:
+        raise HTTPException(status_code=404, detail="활동을 찾을 수 없습니다.")
+    if sess["stage"] != "draft":
+        raise HTTPException(status_code=409, detail="이미 초고를 제출했습니다.")
+    text = req.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="글을 입력해 주세요.")
+    topic = next(t for t in TOPICS if t["id"] == sess["topic_id"])
+    feedback = generate_feedback(sid, text, topic["title"]["ko"])
+    db.set_session_stage(sid, "chat")
+    return {"feedback": feedback}
+
+
+@app.post("/api/session/{sid}/chat")
+async def session_chat(sid: str, req: TextRequest, authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    sess = db.get_session(sid, p["id"])
+    if not sess:
+        raise HTTPException(status_code=404, detail="활동을 찾을 수 없습니다.")
+    if sess["stage"] != "chat":
+        raise HTTPException(status_code=409, detail="지금은 질문할 수 없습니다.")
+    text = req.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="내용을 입력해 주세요.")
+    topic = next(t for t in TOPICS if t["id"] == sess["topic_id"])
+    feedback = generate_feedback(sid, text, topic["title"]["ko"])
+    return {"feedback": feedback}
+
+
+@app.post("/api/session/{sid}/revision")
+async def session_revision(sid: str, req: TextRequest, authorization: Optional[str] = Header(default=None)):
+    p = require_participant(authorization)
+    sess = db.get_session(sid, p["id"])
+    if not sess:
+        raise HTTPException(status_code=404, detail="활동을 찾을 수 없습니다.")
+    if sess["stage"] != "chat":
+        raise HTTPException(status_code=409, detail="초고와 피드백 단계를 먼저 마쳐 주세요.")
+    text = req.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="고쳐 쓴 글을 입력해 주세요.")
+    # 수정고에는 재피드백 없음 (설계 확정): 저장 후 고정 격려 문구로 종료
+    db.append_message(sid, role="user", kind="revision", text=text, learner_text=text)
+    db.append_message(sid, role="model", kind="notice", text="revision_done")
+    db.set_session_stage(sid, "done")
+    p2 = db.get_participant(p["id"])
+    return {"state": participant_state(p2)}
+
+
+# ---------------------------------------------------------------------------
+# 관리자 API
+# ---------------------------------------------------------------------------
+
+class AdminAuthRequest(BaseModel):
+    password: str
+
+
+class SettingsRequest(BaseModel):
+    settings: dict
+
+
+class ReplaceRequest(BaseModel):
+    confirm: str
+
+
+@app.post("/api/admin/auth")
+async def admin_auth(req: AdminAuthRequest):
+    if not ADMIN_PASSWORD:
+        raise HTTPException(status_code=503, detail="관리자 비밀번호가 설정되지 않았습니다.")
+    if not secrets.compare_digest(req.password, ADMIN_PASSWORD):
+        raise HTTPException(status_code=401, detail="비밀번호가 틀렸습니다.")
+    token = secrets.token_urlsafe(32)
+    admin_tokens.add(token)
+    return {"token": token}
+
+
+@app.get("/api/admin/overview")
+async def admin_overview(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    out = []
+    now = time.time()
+    for p in db.list_participants():
+        st = participant_state(p)
+        sessions = db.list_sessions(p["id"])
+        pre = db.get_survey(p["id"], "pre")
+        post = db.get_survey(p["id"], "post")
+        activity_ts = [p["consented_at"], p["background_at"]]
+        activity_ts += [s["started_at"] for s in sessions] + [s["completed_at"] for s in sessions]
+        activity_ts += [x["submitted_at"] for x in (pre, post) if x]
+        last_activity = max(t for t in activity_ts if t)
+        waiting = st["step"] in ("session_ready", "pre_survey", "post_survey", "background")
+        delayed = waiting and (now - last_activity) > 2 * 86400
+        post_late = None
+        if post and sessions:
+            done = [s["completed_at"] for s in sessions if s["completed_at"]]
+            if len(done) >= SESSION_COUNT:
+                limit = max(done) + settings_dict()["post_deadline_hours"] * 3600
+                post_late = post["submitted_at"] > limit
+        out.append({
+            "id": p["id"], "phone": p["phone"], "phone_replaced": bool(p["phone_replaced"]),
+            "consented_at": kst_iso(p["consented_at"]),
+            "step": st["step"], "sessions_done": st["sessions_done"],
+            "pre_done": st["pre_done"], "post_done": st["post_done"],
+            "session_dates": st["session_dates"],
+            "next_open_at": st["next_open_at"],
+            "topik": p["topik"], "first_language": p["first_language"],
+            "learn_period": p["learn_period"],
+            "warn_topik": p["topik"] == "3+",
+            "ineligible": bool(p["ineligible"]),
+            "delayed": delayed,
+            "post_late": post_late,
+            "last_activity": kst_iso(last_activity),
+            "completed": st["post_done"],
+        })
+    return {"participants": out, "settings": settings_dict()}
+
+
+@app.get("/api/admin/participant/{pid}")
+async def admin_participant(pid: str, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    p = db.get_participant(pid)
+    if not p:
+        raise HTTPException(status_code=404, detail="참여자를 찾을 수 없습니다.")
+    sessions = []
+    for s in db.list_sessions(pid):
+        topic = next(t for t in TOPICS if t["id"] == s["topic_id"])
+        sessions.append({
+            "session_no": s["session_no"], "stage": s["stage"],
+            "topic": topic["title"]["ko"],
+            "started_at": kst_iso(s["started_at"]), "completed_at": kst_iso(s["completed_at"]),
+            "messages": [
+                {"role": m["role"], "kind": m["kind"],
+                 "text": m["learner_text"] if m["role"] == "user" and m["learner_text"] else m["text"],
+                 "at": kst_iso(m["created_at"])}
+                for m in db.get_messages(s["id"]) if m["kind"] != "notice"
+            ],
+        })
+    surveys = {}
+    for kind in ("pre", "post"):
+        sv = db.get_survey(pid, kind)
+        if sv:
+            surveys[kind] = {"submitted_at": kst_iso(sv["submitted_at"]),
+                             "answers": json.loads(sv["answers"])}
+    return {
+        "participant": {
+            "id": p["id"], "phone": p["phone"], "consented_at": kst_iso(p["consented_at"]),
+            "consent_answers": json.loads(p["consent_answers"]),
+            "first_language": p["first_language"], "learn_period": p["learn_period"],
+            "topik": p["topik"], "native_korean": p["native_korean"],
+            "ineligible": bool(p["ineligible"]),
+        },
+        "surveys": surveys,
+        "sessions": sessions,
+    }
+
+
+@app.delete("/api/admin/participant/{pid}")
+async def admin_delete_participant(pid: str, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if not db.get_participant(pid):
+        raise HTTPException(status_code=404, detail="참여자를 찾을 수 없습니다.")
+    db.backup("before_delete")
+    db.delete_participant(pid)
+    return {"ok": True}
+
+
+@app.put("/api/admin/settings")
+async def admin_settings(req: SettingsRequest, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    allowed_int = {"min_gap_days", "post_deadline_hours", "draft_min_chars", "draft_max_chars"}
+    for k, v in req.settings.items():
+        if k in allowed_int:
+            db.set_setting(k, str(int(v)))
+        elif k == "recruitment_open":
+            db.set_setting(k, "1" if v else "0")
+        elif k == "model_name":
+            db.set_setting(k, str(v).strip())
+        else:
+            raise HTTPException(status_code=422, detail=f"알 수 없는 설정: {k}")
+    return {"settings": settings_dict()}
+
+
+def _csv_response(rows: list[list], filename: str) -> Response:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    for r in rows:
+        writer.writerow(r)
+    data = "\ufeff" + buf.getvalue()  # UTF-8 BOM: 엑셀에서 한글 안 깨짐
+    return Response(
+        content=data.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/admin/export/consents")
+async def export_consents(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    ids = [i["id"] for i in CONSENT["confirm_items"]]
+    rows = [["번호", "전화번호", "동의 일시", *ids, "개인정보 동의", "참여 동의"]]
+    for i, p in enumerate(db.list_participants(), 1):
+        a = json.loads(p["consent_answers"])
+        rows.append([
+            i, p["phone"], kst_iso(p["consented_at"]),
+            *["예" if a.get(k) else "아니요" for k in ids],
+            "예" if a.get("privacy") else "아니요",
+            "예" if a.get("agree") else "아니요",
+        ])
+    return _csv_response(rows, "consents.csv")
+
+
+@app.get("/api/admin/export/surveys")
+async def export_surveys(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    e_ids = [i["id"] for i in SURVEY["efficacy"]["items"]]
+    s_ids = [i["id"] for i in SURVEY["post_extra"]["items"]]
+    header = ["전화번호", "설문", "제출 일시", "모국어", "학습 기간", "TOPIK",
+              *e_ids, *s_ids]
+    rows = [header]
+    for sv in db.list_surveys():
+        p = db.get_participant(sv["participant_id"])
+        a = json.loads(sv["answers"])
+        rows.append([
+            sv["phone"], sv["kind"], kst_iso(sv["submitted_at"]),
+            p["first_language"], p["learn_period"], p["topik"],
+            *[a.get(k, "") for k in e_ids],
+            *[a.get(k, "") for k in s_ids],
+        ])
+    return _csv_response(rows, "surveys.csv")
+
+
+@app.get("/api/admin/export/messages")
+async def export_messages(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    rows = [["전화번호", "활동 회차", "주제", "역할", "종류", "내용", "일시"]]
+    for m in db.list_all_messages():
+        if m["kind"] == "notice":
+            continue
+        text = m["learner_text"] if m["role"] == "user" and m["learner_text"] else m["text"]
+        rows.append([m["phone"], m["session_no"], m["topic_id"], m["role"], m["kind"],
+                     text, kst_iso(m["created_at"])])
+    return _csv_response(rows, "messages.csv")
+
+
+@app.post("/api/admin/backup")
+async def admin_backup(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    dest = db.backup("manual")
+    return {"ok": True, "file": dest.name}
+
+
+@app.post("/api/admin/replace-phones")
+async def admin_replace_phones(req: ReplaceRequest, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if req.confirm != "치환":
+        raise HTTPException(status_code=422, detail="확인 문구가 일치하지 않습니다.")
+    replaced = db.replace_phones()
+    purged = db.purge_backups()  # 전화번호가 담긴 기존 백업도 함께 파기
+    db.backup("post_replacement")
+    return {"ok": True, "replaced": replaced, "purged_backups": purged}
+
+
+# ---------------------------------------------------------------------------
+# 일일 자동 백업 (서버 프로세스 내 백그라운드 태스크)
+# ---------------------------------------------------------------------------
+
+async def daily_backup_loop():
+    while True:
+        try:
+            db.backup("daily")
+            # 일일 백업은 최근 14개만 유지
+            backups = sorted((BASE / "backups").glob("study_*_daily.db"))
+            for old in backups[:-14]:
+                old.unlink()
+        except Exception as e:
+            print(f"[BACKUP ERROR] {e}")
+        await asyncio.sleep(24 * 3600)
+
+
+@app.on_event("startup")
+async def on_startup():
+    asyncio.create_task(daily_backup_loop())
+
+
+# ---------------------------------------------------------------------------
+# 정적 파일 (React 빌드 결과물, SPA 라우팅)
+# ---------------------------------------------------------------------------
+
+DIST = BASE.parent / "frontend" / "dist"
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=str(DIST / "assets")), name="assets")
+
+    @app.get("/{path:path}")
+    async def spa(path: str):
+        candidate = DIST / path
+        if path and candidate.is_file():
+            return FileResponse(str(candidate))
+        return FileResponse(str(DIST / "index.html"))
