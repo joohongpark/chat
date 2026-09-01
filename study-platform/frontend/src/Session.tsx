@@ -314,12 +314,12 @@ export default function Session({
           <Card className="p-6 text-center">
             <div className="text-3xl">🎉</div>
             <p className="mt-2 text-lg font-bold">
-              {t({ ko: "참 잘했어요!", en: "Great job!" })}
+              {t({ ko: "오늘 쓰기 활동이 끝났어요!", en: "Today's writing session is done!" })}
             </p>
             <p className="mt-1 text-[15px] text-slate-600">
               {t({
-                ko: "오늘의 쓰기 활동이 끝났어요. 수고했어요!",
-                en: "Today's writing session is complete. Well done!",
+                ko: "수고했어요! 다음에 또 만나요.",
+                en: "Thank you for your hard work! See you next time.",
               })}
             </p>
             <div className="mt-4">
