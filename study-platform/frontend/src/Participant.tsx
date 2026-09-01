@@ -9,6 +9,16 @@ import Session from "./Session";
 
 type Phase = "loading" | "entry" | "consent" | "closed" | "app";
 
+/** 입력 중 자동 대시: 한국 휴대폰(01x)은 3-4-4, 그 외(외국 번호 등)는 숫자만. */
+function formatPhone(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  if (!d.startsWith("01")) return d.slice(0, 15);
+  const k = d.slice(0, 11);
+  if (k.length <= 3) return k;
+  if (k.length <= 7) return `${k.slice(0, 3)}-${k.slice(3)}`;
+  return `${k.slice(0, 3)}-${k.slice(3, 7)}-${k.slice(7)}`;
+}
+
 export default function Participant({ content }: { content: Content }) {
   const { lang, setLang } = useLang();
   const t = useT();
@@ -133,7 +143,7 @@ export default function Participant({ content }: { content: Content }) {
             type="tel"
             inputMode="tel"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => setPhone(formatPhone(e.target.value))}
             placeholder="010-1234-5678"
             className="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg tracking-wide focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
           />

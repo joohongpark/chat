@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { api, post } from "./lib";
 import { Button, Card, Modal, Spinner, ErrorNote } from "./ui";
 
+const LEARN_LABEL: Record<string, string> = { lt6m: "6개월 미만", "6m-1y": "6개월~1년", "1y-2y": "1~2년", gt2y: "2년 이상" };
+const TOPIK_LABEL: Record<string, string> = { "1": "1급", "2": "2급", "3+": "3급 이상", none: "미응시" };
+
 const STEP_LABEL: Record<string, string> = {
   background: "배경 정보 대기",
   pre_survey: "사전 설문 대기",
@@ -18,6 +21,7 @@ export default function Admin() {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
   const [data, setData] = useState<any>(null);
+  const [content, setContent] = useState<any>(null);
   const [detail, setDetail] = useState<any>(null);
   const [settings, setSettings] = useState<any>(null);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -39,7 +43,10 @@ export default function Admin() {
   };
 
   useEffect(() => {
-    if (authed) load();
+    if (authed) {
+      load();
+      api("/api/content", {}, false).then(setContent).catch((e: any) => setErr(e.message));
+    }
   }, [authed]);
 
   const login = async () => {
@@ -142,6 +149,20 @@ export default function Admin() {
   const ps: any[] = data.participants;
   const completed = ps.filter((p) => p.completed).length;
   const active = ps.filter((p) => !p.completed && !p.ineligible).length;
+  const surveyItemMap: Record<string, { order: number; ko: string; type: string }> = {};
+  if (content) {
+    const efficacyItems: any[] = content.survey.efficacy.items;
+    efficacyItems.forEach((item, index) => {
+      surveyItemMap[item.id] = { order: index + 1, ko: item.ko, type: item.type ?? "likert" };
+    });
+    content.survey.post_extra.items.forEach((item: any, index: number) => {
+      surveyItemMap[item.id] = {
+        order: efficacyItems.length + index + 1,
+        ko: item.ko,
+        type: item.type,
+      };
+    });
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
@@ -179,12 +200,13 @@ export default function Admin() {
       {/* 설정 */}
       <Card className="p-5">
         <h2 className="font-bold">⚙️ 설정</h2>
+        <p className="mt-1 text-xs text-slate-400">초고 길이 기준: 학습자가 이 범위를 벗어난 초고를 보내려 하면 "조금 짧아요/길어요" 확인창이 한 번 뜹니다. 제출 자체를 막지는 않습니다. 저장하면 즉시 적용됩니다.</p>
         <div className="mt-3 grid grid-cols-2 gap-4 md:grid-cols-5">
           {[
             ["min_gap_days", "활동 간 최소 간격(일)"],
             ["post_deadline_hours", "사후 설문 마감(시간)"],
-            ["draft_min_chars", "초고 최소 글자"],
-            ["draft_max_chars", "초고 최대 글자"],
+            ["draft_min_chars", "초고 '짧음' 안내 기준(글자)"],
+            ["draft_max_chars", "초고 '긺' 안내 기준(글자)"],
           ].map(([key, label]) => (
             <label key={key} className="text-sm">
               <span className="text-slate-500">{label}</span>
@@ -255,7 +277,10 @@ export default function Admin() {
                     {STEP_LABEL[p.step] ?? p.step}
                   </span>
                   {p.step === "session_locked" && p.next_open_at && (
-                    <span className="ml-1 text-xs text-slate-400">({p.next_open_at.slice(5, 10)} 오픈)</span>
+                    <>
+                      <span className="ml-1 text-xs text-slate-400">({p.next_open_at.slice(5, 10)} 오픈)</span>
+                      <button onClick={async () => { if (!window.confirm("이 참여자의 다음 쓰기 활동을 지금 바로 열어줄까요?")) return; try { await post(`/api/admin/participant/${p.id}/unlock`, {}, true); await load(); } catch (e: any) { setErr(e.message); } }} className="ml-2 rounded-full border border-indigo-200 px-2 py-0.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50">잠금 해제</button>
+                    </>
                   )}
                 </td>
                 <td className="p-3">{p.sessions_done} / 3</td>
@@ -264,7 +289,7 @@ export default function Admin() {
                   {p.post_late === true && <span className="ml-1 text-xs text-amber-600">(마감 초과)</span>}
                 </td>
                 <td className="p-3">
-                  {p.topik ?? "―"}
+                  {p.topik ? (TOPIK_LABEL[p.topik] ?? p.topik) : "―"}
                   {p.warn_topik && <span className="ml-1 text-amber-500" title="TOPIK 3급 이상 응답">⚠️</span>}
                 </td>
                 <td className="p-3 text-slate-500">{p.last_activity}</td>
@@ -330,20 +355,52 @@ export default function Admin() {
               </div>
               <p className="mt-1 text-xs text-slate-400">동의: {detail.participant.consented_at}</p>
               <p className="mt-2 text-sm text-slate-600">
-                모국어 {detail.participant.first_language || "―"} · 학습 기간 {detail.participant.learn_period || "―"} · TOPIK {detail.participant.topik || "―"}
+                모국어 {detail.participant.first_language || "―"} · 학습 기간 {detail.participant.learn_period ? (LEARN_LABEL[detail.participant.learn_period] ?? detail.participant.learn_period) : "―"} · TOPIK {detail.participant.topik ? (TOPIK_LABEL[detail.participant.topik] ?? detail.participant.topik) : "―"}
               </p>
               {(["pre", "post"] as const).map((k) =>
                 detail.surveys[k] ? (
                   <div key={k} className="mt-4">
                     <p className="font-bold text-sm">{k === "pre" ? "사전" : "사후"} 설문 <span className="font-normal text-xs text-slate-400">({detail.surveys[k].submitted_at})</span></p>
-                    <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
-                      {Object.entries(detail.surveys[k].answers).map(([id, v]) => (
-                        <div key={id} className="rounded bg-slate-50 px-2 py-1">
-                          <span className="text-slate-400">{id}</span>{" "}
-                          <span className="font-semibold">{String(v).slice(0, 40)}</span>
+                    {content ? (() => {
+                      const answers = Object.entries(detail.surveys[k].answers);
+                      const knownAnswers = answers
+                        .filter(([id]) => surveyItemMap[id])
+                        .sort(([a], [b]) => surveyItemMap[a].order - surveyItemMap[b].order);
+                      const unknownAnswers = answers.filter(([id]) => !surveyItemMap[id]);
+                      return (
+                        <div className="mt-2 space-y-2">
+                          {knownAnswers.map(([id, value]) => {
+                            const item = surveyItemMap[id];
+                            return item.type === "open" ? (
+                              <div key={id}>
+                                <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
+                                <div className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-xs">{String(value)}</div>
+                              </div>
+                            ) : (
+                              <div key={id} className="flex items-start justify-between gap-3">
+                                <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
+                                <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700">{String(value)}</span>
+                              </div>
+                            );
+                          })}
+                          {unknownAnswers.map(([id, value]) => (
+                            <div key={id} className="rounded bg-slate-50 px-2 py-1 text-xs">
+                              <span className="text-slate-400">{id}</span>{" "}
+                              <span className="font-semibold">{String(value).slice(0, 40)}</span>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })() : (
+                      <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
+                        {Object.entries(detail.surveys[k].answers).map(([id, v]) => (
+                          <div key={id} className="rounded bg-slate-50 px-2 py-1">
+                            <span className="text-slate-400">{id}</span>{" "}
+                            <span className="font-semibold">{String(v).slice(0, 40)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : null
               )}

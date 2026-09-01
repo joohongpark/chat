@@ -178,6 +178,9 @@ def participant_state(p: dict) -> dict:
             last = max(x["completed_at"] for x in done_sessions)
             next_open_ts = next_session_open_at(last, s["min_gap_days"])
             step = "session_ready" if now >= next_open_ts else "session_locked"
+            if step == "session_locked" and p.get("unlock_next"):
+                step = "session_ready"
+                next_open_ts = None
         else:
             step = "session_ready"
 
@@ -593,6 +596,15 @@ async def admin_delete_participant(pid: str, authorization: Optional[str] = Head
         raise HTTPException(status_code=404, detail="참여자를 찾을 수 없습니다.")
     db.backup("before_delete")
     db.delete_participant(pid)
+    return {"ok": True}
+
+
+@app.post("/api/admin/participant/{pid}/unlock")
+async def admin_unlock(pid: str, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if not db.get_participant(pid):
+        raise HTTPException(status_code=404, detail="참여자를 찾을 수 없습니다.")
+    db.set_unlock_next(pid, True)
     return {"ok": True}
 
 

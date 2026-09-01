@@ -105,6 +105,10 @@ def init_db(db_path: str | Path, backup_dir: str | Path) -> None:
                 value           TEXT NOT NULL
             );
         """)
+        try:
+            _conn.execute("ALTER TABLE participants ADD COLUMN unlock_next INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass  # 이미 있음
         for k, v in DEFAULT_SETTINGS.items():
             _conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v)
@@ -217,6 +221,12 @@ def set_lang(pid: str, lang: str) -> None:
         _db().commit()
 
 
+def set_unlock_next(pid: str, val: bool) -> None:
+    with _lock:
+        _db().execute("UPDATE participants SET unlock_next = ? WHERE id = ?", (int(val), pid))
+        _db().commit()
+
+
 def delete_participant(pid: str) -> bool:
     with _lock:
         cur = _db().execute("DELETE FROM participants WHERE id = ?", (pid,))
@@ -311,6 +321,7 @@ def create_session(pid: str, session_no: int, topic_id: str) -> dict:
             "VALUES (?, ?, ?, ?, 'draft', ?)",
             (sid, pid, session_no, topic_id, time.time()),
         )
+        _db().execute("UPDATE participants SET unlock_next = 0 WHERE id = ?", (pid,))
         _db().commit()
     return get_session(sid, pid)  # type: ignore[return-value]
 
