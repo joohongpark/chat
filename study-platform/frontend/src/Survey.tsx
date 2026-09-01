@@ -23,6 +23,10 @@ export default function Survey({
   const requiredIds = [...items.map((i) => i.id), ...likertExtras.map((i) => i.id)];
   const answeredCount = requiredIds.filter((id) => answers[id] != null).length;
   const ready = answeredCount === requiredIds.length;
+  // 화면 문항 번호(1부터, 효능감 → 사후 추가 순)와 동일한 순서
+  const missingNums = requiredIds
+    .map((id, i) => (answers[id] == null ? i + 1 : null))
+    .filter((n): n is number => n !== null);
 
   const submit = async () => {
     setErr("");
@@ -108,7 +112,12 @@ export default function Survey({
         </Button>
         {!ready && (
           <p className="text-center text-xs text-slate-400">
-            {t({ ko: "모든 문항에 답해 주세요.", en: "Please answer all questions." })}
+            {answeredCount === 0
+              ? t({ ko: "모든 문항에 답해 주세요.", en: "Please answer all questions." })
+              : t({
+                  ko: `아직 답하지 않은 문항: ${missingNums.join(", ")}번`,
+                  en: `Not answered yet: No. ${missingNums.join(", ")}`,
+                })}
           </p>
         )}
       </div>

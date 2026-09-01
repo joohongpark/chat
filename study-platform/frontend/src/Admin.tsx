@@ -262,13 +262,12 @@ export default function Admin() {
               <th className="p-3">사전/사후</th>
               <th className="p-3">TOPIK</th>
               <th className="p-3">마지막 활동</th>
-              <th className="p-3">표시</th>
-              <th className="p-3"></th>
+              <th className="p-3">상세</th>
             </tr>
           </thead>
           <tbody>
             {ps.length === 0 && (
-              <tr><td colSpan={9} className="p-8 text-center text-slate-400">아직 참여자가 없습니다.</td></tr>
+              <tr><td colSpan={8} className="p-8 text-center text-slate-400">아직 참여자가 없습니다.</td></tr>
             )}
             {ps.map((p) => (
               <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50">
@@ -283,6 +282,7 @@ export default function Admin() {
                   }>
                     {STEP_LABEL[p.step] ?? p.step}
                   </span>
+                  {p.delayed && <span className="ml-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-600" title="다음 할 일이 열려 있는데 2일 넘게 활동 없음">지연</span>}
                   {p.step === "session_locked" && p.next_open_at && (
                     <>
                       <span className="ml-1 text-xs text-slate-400">({p.next_open_at.slice(5, 10)} 오픈)</span>
@@ -300,9 +300,6 @@ export default function Admin() {
                   {p.warn_topik && <span className="ml-1 text-amber-500" title="TOPIK 3급 이상 응답">⚠️</span>}
                 </td>
                 <td className="p-3 text-slate-500">{p.last_activity}</td>
-                <td className="p-3">
-                  {p.delayed && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-600">지연</span>}
-                </td>
                 <td className="p-3">
                   <button onClick={() => openDetail(p.id)} className="text-xs font-semibold text-indigo-600 hover:underline">
                     상세
