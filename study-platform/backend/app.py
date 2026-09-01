@@ -642,6 +642,19 @@ async def admin_unlock(pid: str, authorization: Optional[str] = Header(default=N
     return {"ok": True}
 
 
+@app.delete("/api/admin/participant/{pid}/session/{session_no}")
+async def admin_delete_session(pid: str, session_no: int,
+                               authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if not db.get_participant(pid):
+        raise HTTPException(status_code=404, detail="참여자를 찾을 수 없습니다.")
+    db.backup("before_delete")
+    deleted = db.delete_sessions_from(pid, session_no)
+    if deleted == 0:
+        raise HTTPException(status_code=404, detail="해당 쓰기 활동이 없습니다.")
+    return {"ok": True, "deleted": deleted}
+
+
 @app.put("/api/admin/settings")
 async def admin_settings(req: SettingsRequest, authorization: Optional[str] = Header(default=None)):
     require_admin(authorization)

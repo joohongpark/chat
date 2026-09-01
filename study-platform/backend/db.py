@@ -232,6 +232,21 @@ def set_unlock_next(pid: str, val: bool) -> None:
         _db().commit()
 
 
+def delete_sessions_from(pid: str, session_no: int) -> int:
+    """해당 회차부터 이후 쓰기 활동을 모두 삭제(메시지는 CASCADE).
+    회차 번호가 꼬이지 않도록 이후 회차와 사후 설문도 함께 삭제한다."""
+    with _lock:
+        cur = _db().execute(
+            "DELETE FROM sessions WHERE participant_id = ? AND session_no >= ?",
+            (pid, session_no),
+        )
+        _db().execute(
+            "DELETE FROM surveys WHERE participant_id = ? AND kind = 'post'", (pid,)
+        )
+        _db().commit()
+    return cur.rowcount
+
+
 def delete_participant(pid: str) -> bool:
     with _lock:
         cur = _db().execute("DELETE FROM participants WHERE id = ?", (pid,))

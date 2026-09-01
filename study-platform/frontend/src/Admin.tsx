@@ -139,7 +139,8 @@ export default function Admin() {
           <h1 className="text-lg font-bold">🔐 관리자</h1>
           <form onSubmit={(e) => { e.preventDefault(); login(); }} className="mt-4 space-y-3">
             <input
-              type="password" value={pw} onChange={(e) => setPw(e.target.value)}
+              type="password" inputMode="numeric" pattern="[0-9]*"
+              value={pw} onChange={(e) => setPw(e.target.value)}
               placeholder="관리자 비밀번호"
               className="w-full rounded-xl border border-slate-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
             />
@@ -443,9 +444,28 @@ export default function Admin() {
                       )}
                       {activeSession && (
                         <>
-                          <p className="text-xs text-slate-400">
-                            {activeSession.topic} · {activeSession.stage === "done" ? `완료 ${activeSession.completed_at}` : "진행 중"} · 메시지 {activeSession.messages.length}개
-                          </p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs text-slate-400">
+                              {activeSession.topic} · {activeSession.stage === "done" ? `완료 ${activeSession.completed_at}` : "진행 중"} · 메시지 {activeSession.messages.length}개
+                            </p>
+                            <button
+                              onClick={async () => {
+                                const no = activeSession.session_no;
+                                if (!window.confirm(
+                                  `쓰기 활동 ${no}을(를) 삭제합니다.\n` +
+                                  `회차 번호가 꼬이지 않도록 ${no}회차 이후의 쓰기 활동과 사후 설문 응답도 함께 삭제됩니다.\n` +
+                                  `참여자는 ${no}회차부터 다시 하게 됩니다.\n` +
+                                  `삭제 전에 자동 백업이 만들어집니다. 계속할까요?`)) return;
+                                try {
+                                  await api(`/api/admin/participant/${detail.participant.id}/session/${no}`, { method: "DELETE" }, true);
+                                  await openDetail(detail.participant.id);
+                                  await load();
+                                } catch (e: any) { setErr(e.message); }
+                              }}
+                              className="shrink-0 rounded-full border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                              이 활동 삭제
+                            </button>
+                          </div>
                           <div className="mt-2 space-y-1.5">
                             {activeSession.messages.map((m: any, i: number) => (
                               <div key={i} className={
