@@ -213,8 +213,8 @@ export default function Session({
           </div>
           <p className="mt-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm leading-relaxed text-amber-800">
             💡 {both({
-              ko: "이제 글을 처음부터 다시 쓰세요. 고칠 곳을 생각하면서 쓰세요. 똑같이 안 써도 괜찮아요.",
-              en: "Now write your text again from the start. Think about what to fix. It does not have to be the same.",
+              ko: "이제 글을 처음부터 다시 쓰세요. 고칠 곳을 생각하면서 쓰세요. 챗봇의 문장과 똑같이 안 써도 괜찮아요.",
+              en: "Now write your text again from the start. Think about what to fix. Your sentences do not have to be the same as the chatbot's.",
             })}
           </p>
         </Card>
