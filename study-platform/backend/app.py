@@ -246,12 +246,22 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
     model_name = settings_dict()["model_name"]
     print(f"[FEEDBACK] session={session_id} model={model_name} history={len(history)} text={learner_text!r}")
 
+    # Gemma 계열은 system instruction 미지원: 같은 시스템 프롬프트를
+    # 대화의 첫 user 메시지 앞에 접어 넣어 전달한다 (내용 불변, 전달 방식만 다름)
+    use_system = not model_name.lower().startswith("gemma")
+    if not use_system and contents:
+        first = contents[0]
+        contents[0] = types.Content(
+            role=first.role,
+            parts=[types.Part(text=system_instruction + "\n\n" + first.parts[0].text)],
+        )
+
     try:
         response = client.models.generate_content(
             model=model_name,
             contents=contents,
             config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
+                system_instruction=system_instruction if use_system else None,
                 temperature=decoding["temperature"],
                 top_p=decoding["top_p"],
                 max_output_tokens=decoding["max_tokens"],

@@ -26,7 +26,7 @@ DEFAULT_SETTINGS = {
     "recruitment_open": "1",      # 0이면 신규 등록 차단
     "draft_min_chars": "30",      # 초고 소프트 검증 하한(글자 수)
     "draft_max_chars": "800",     # 초고 소프트 검증 상한(글자 수)
-    "model_name": "gemini-2.5-flash",
+    "model_name": "gemma-4-31b-it",
 }
 
 
