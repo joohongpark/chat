@@ -359,8 +359,12 @@ export default function Admin() {
               </p>
               {(["pre", "post"] as const).map((k) =>
                 detail.surveys[k] ? (
-                  <div key={k} className="mt-4">
-                    <p className="font-bold text-sm">{k === "pre" ? "사전" : "사후"} 설문 <span className="font-normal text-xs text-slate-400">({detail.surveys[k].submitted_at})</span></p>
+                  <details key={k} className="mt-3 rounded-xl border border-slate-200">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-bold select-none hover:bg-slate-50 [&::-webkit-details-marker]:hidden list-none">
+                      <span>{k === "pre" ? "📝 사전 설문" : "📮 사후 설문"}</span>
+                      <span className="font-normal text-xs text-slate-400">{detail.surveys[k].submitted_at} ▾</span>
+                    </summary>
+                    <div className="border-t border-slate-100 px-3 pb-3">
                     {content ? (() => {
                       const answers = Object.entries(detail.surveys[k].answers);
                       const knownAnswers = answers
@@ -401,18 +405,20 @@ export default function Admin() {
                         ))}
                       </div>
                     )}
-                  </div>
+                    </div>
+                  </details>
                 ) : null
               )}
               {detail.sessions.map((s: any) => (
-                <div key={s.session_no} className="mt-4">
-                  <p className="font-bold text-sm">
-                    쓰기 {s.session_no} · {s.topic}
-                    <span className="ml-1 font-normal text-xs text-slate-400">
-                      ({s.stage === "done" ? `완료 ${s.completed_at}` : "진행 중"})
+                <details key={s.session_no} className="mt-3 rounded-xl border border-slate-200">
+                  <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-bold select-none hover:bg-slate-50 [&::-webkit-details-marker]:hidden list-none">
+                    <span>✍️ 쓰기 {s.session_no} · {s.topic}</span>
+                    <span className="font-normal text-xs text-slate-400">
+                      {s.stage === "done" ? `완료 ${s.completed_at}` : "진행 중"} · 메시지 {s.messages.length}개 ▾
                     </span>
-                  </p>
-                  <div className="mt-1 space-y-1.5">
+                  </summary>
+                  <div className="border-t border-slate-100 px-3 pb-3">
+                  <div className="mt-2 space-y-1.5">
                     {s.messages.map((m: any, i: number) => (
                       <div key={i} className={
                         "rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap " +
@@ -422,7 +428,8 @@ export default function Admin() {
                       </div>
                     ))}
                   </div>
-                </div>
+                  </div>
+                </details>
               ))}
             </div>
           )}
