@@ -314,17 +314,26 @@ export default function Session({
           <Card className="p-6 text-center">
             <div className="text-3xl">🎉</div>
             <p className="mt-2 text-lg font-bold">
-              {t({ ko: "오늘 쓰기 활동이 끝났어요!", en: "Today's writing session is done!" })}
+              {data.session_no >= state.session_count
+                ? t({ ko: "쓰기 활동을 모두 마쳤어요!", en: "You finished all the writing sessions!" })
+                : t({ ko: "오늘 쓰기 활동이 끝났어요!", en: "Today's writing session is done!" })}
             </p>
             <p className="mt-1 text-[15px] text-slate-600">
-              {t({
-                ko: "수고했어요! 다음에 또 만나요.",
-                en: "Thank you for your hard work! See you next time.",
-              })}
+              {data.session_no >= state.session_count
+                ? t({
+                    ko: "정말 수고했어요! 이제 마지막 설문이 있어요. 24시간 안에 해 주세요.",
+                    en: "Great work! There is one last survey. Please do it within 24 hours.",
+                  })
+                : t({
+                    ko: "수고했어요! 다음에 또 만나요.",
+                    en: "Thank you for your hard work! See you next time.",
+                  })}
             </p>
             <div className="mt-4">
               <Button onClick={onExit}>
-                {t({ ko: "확인", en: "OK" })}
+                {data.session_no >= state.session_count
+                  ? t({ ko: "설문 하러 가기 📮", en: "Go to the survey 📮" })
+                  : t({ ko: "확인", en: "OK" })}
               </Button>
             </div>
           </Card>

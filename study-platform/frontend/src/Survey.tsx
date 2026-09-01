@@ -63,10 +63,15 @@ export default function Survey({
         </h1>
         {kind === "post" && state.post_deadline && (
           <div className="mt-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-            {t({
-              ko: `${state.post_deadline}까지 응답해 주세요.`,
-              en: `Please respond by ${state.post_deadline}.`,
-            })}
+            {state.post_deadline_passed
+              ? t({
+                  ko: "마감 시간이 지났어요. 괜찮아요! 지금 설문을 해 주세요.",
+                  en: "The deadline has passed, but that's okay! Please answer the survey now.",
+                })
+              : t({
+                  ko: `${state.post_deadline}까지 응답해 주세요.`,
+                  en: `Please respond by ${state.post_deadline}.`,
+                })}
           </div>
         )}
         <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{t(sv.efficacy.heading)}</p>
