@@ -6,9 +6,11 @@ export default function Survey({
   kind, content, state, onDone,
 }: { kind: "pre" | "post"; content: Content; state: State; onDone: () => Promise<void> }) {
   const { lang } = useLang();
+  void lang;
   const t = useT();
   const sv = content.survey;
-  const likertLabels = sv.likert.labels.map((l: any) => l[lang]);
+  // 문항과 척도는 논문 3.4.3에 따라 한국어 + 매개어(영어) 병기로 항상 함께 표시
+  const likertLabels = sv.likert.labels.map((l: any) => `${l.ko} · ${l.en}`);
   const items: any[] = sv.efficacy.items;
   const extras: any[] = kind === "post" ? sv.post_extra.items : [];
   const likertExtras = extras.filter((i) => i.type === "likert");
@@ -38,8 +40,9 @@ export default function Survey({
     <div key={item.id} className="border-b border-slate-100 pb-5 last:border-0 last:pb-0">
       <p className="text-[15px] font-semibold leading-relaxed">
         <span className="mr-1.5 text-indigo-500">{idx + 1}.</span>
-        {t(item)}
+        {item.ko}
       </p>
+      <p className="mt-0.5 text-[13px] italic leading-relaxed text-slate-500">{item.en}</p>
       <div className="mt-2.5">
         <LikertRow
           value={(answers[item.id] as number) ?? null}
@@ -80,7 +83,8 @@ export default function Survey({
           {likertExtras.map((item, i) => likertBlock(item, items.length + i))}
           {openExtras.map((item) => (
             <div key={item.id}>
-              <p className="text-[15px] font-semibold leading-relaxed">{t(item)}</p>
+              <p className="text-[15px] font-semibold leading-relaxed">{item.ko}</p>
+              <p className="mt-0.5 text-[13px] italic leading-relaxed text-slate-500">{item.en}</p>
               <textarea
                 value={(answers[item.id] as string) ?? ""}
                 onChange={(e) => setAnswers((p) => ({ ...p, [item.id]: e.target.value }))}

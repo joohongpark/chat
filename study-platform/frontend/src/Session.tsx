@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, post, useT, Content, State } from "./lib";
+import { api, post, useLang, useT, BiText, Content, State } from "./lib";
 import { Button, Card, Modal, Spinner, ErrorNote } from "./ui";
 
 /** 화면 표시용 메시지 */
@@ -15,6 +15,14 @@ export default function Session({
   sessionId, content, state, onExit,
 }: { sessionId: string; content: Content; state: State; onExit: () => Promise<void> }) {
   const t = useT();
+  const { lang } = useLang();
+  // 핵심 안내문: 현재 언어 + 다른 언어를 작게 병기 (초급 이해 보장)
+  const both = (b: BiText) => (
+    <>
+      {b[lang]}
+      <span className="mt-1 block text-xs opacity-70">{lang === "ko" ? b.en : b.ko}</span>
+    </>
+  );
   const [data, setData] = useState<any>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [stage, setStage] = useState<string>("draft");
@@ -204,9 +212,9 @@ export default function Session({
             </button>
           </div>
           <p className="mt-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm leading-relaxed text-amber-800">
-            💡 {t({
-              ko: "이제 글을 처음부터 다시 써 보세요. 피드백을 생각하면서 쓰세요. 똑같이 쓰지 않아도 괜찮아요.",
-              en: "Now write your text again from the start. Think about the feedback while you write. It does not have to be the same.",
+            💡 {both({
+              ko: "이제 글을 처음부터 다시 쓰세요. 고칠 곳을 생각하면서 쓰세요. 똑같이 안 써도 괜찮아요.",
+              en: "Now write your text again from the start. Think about what to fix. It does not have to be the same.",
             })}
           </p>
         </Card>
@@ -230,8 +238,8 @@ export default function Session({
           <div className="mt-3 flex items-center justify-between gap-2">
             <Button small variant="secondary" onClick={() => setPeek(!peek)}>
               {peek
-                ? t({ ko: "피드백 닫기", en: "Hide feedback" })
-                : t({ ko: "피드백 보기 👀", en: "See feedback 👀" })}
+                ? t({ ko: "닫기", en: "Hide" })
+                : t({ ko: "고칠 곳 보기 👀", en: "See feedback 👀" })}
             </Button>
             <Button small disabled={thinking || !revision.trim()} onClick={sendRevision}>
               {thinking ? t({ ko: "내는 중…", en: "Sending…" }) : t({ ko: "다 썼어요! 내기 ✅", en: "Done! Submit ✅" })}
@@ -262,7 +270,7 @@ export default function Session({
         </div>
         {stage === "draft" && (
           <p className="mt-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm leading-relaxed text-amber-800">
-            💡 {t(topic.guide)}
+            💡 {both(topic.guide)}
           </p>
         )}
       </Card>
@@ -353,9 +361,9 @@ export default function Session({
       {stage === "chat" && !celebrate && !thinking && (
         <Card className="p-4">
           <p className="rounded-xl bg-indigo-50 px-3.5 py-2.5 text-sm leading-relaxed text-indigo-800">
-            {t({
-              ko: "피드백을 잘 읽어 보세요. 다 읽었으면 아래 버튼을 눌러 주세요.",
-              en: "Please read the feedback carefully. When you finish reading, press the button below.",
+            {both({
+              ko: "잘 읽어 보세요. 다 읽었어요? 그러면 아래 [다시 쓰기]를 눌러 주세요.",
+              en: "Read the feedback carefully. All done? Then press [Rewrite ✏️] below.",
             })}
           </p>
           <div className="mt-3">

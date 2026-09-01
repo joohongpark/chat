@@ -36,13 +36,14 @@ export default function Background({
       <div className="mt-4 space-y-6">
         {bg.questions.map((q: any) => (
           <div key={q.id}>
-            <p className="font-semibold text-[15px]">{t(q.text)}</p>
+            <p className="font-semibold text-[15px]">{q.text.ko}</p>
+            <p className="mt-0.5 text-[13px] italic text-slate-500">{q.text.en}</p>
             {q.type === "choice" ? (
               <div className="mt-2 space-y-2">
                 {q.options.map((o: any) => (
                   <ChoiceRow key={o.value} selected={answers[q.id] === o.value}
                     onSelect={() => setAnswers((p) => ({ ...p, [q.id]: o.value }))}>
-                    {t(o)}
+                    {o.ko} <span className="text-slate-400">· {o.en}</span>
                   </ChoiceRow>
                 ))}
               </div>
