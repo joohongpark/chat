@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { api, post, useT, Content, State } from "./lib";
 import { Button, Card, Modal, Spinner, ErrorNote } from "./ui";
 
-interface Msg {
-  role: string;
-  kind: string;
+/** 화면 표시용 메시지 */
+interface Item {
+  who: "user" | "bot";
+  kind: string;          // draft | feedback | revision
   text: string;
+  sentence?: string;     // feedback일 때 대상 문장
+  num?: number;          // feedback일 때 문장 번호
 }
 
 export default function Session({
@@ -13,35 +16,89 @@ export default function Session({
 }: { sessionId: string; content: Content; state: State; onExit: () => Promise<void> }) {
   const t = useT();
   const [data, setData] = useState<any>(null);
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [stage, setStage] = useState<string>("draft");
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [progress, setProgress] = useState<{ cur: number; total: number } | null>(null);
   const [err, setErr] = useState("");
   const [softWarn, setSoftWarn] = useState<null | "short" | "long">(null);
   const [revising, setRevising] = useState(false);
   const [revision, setRevision] = useState("");
+  const [peek, setPeek] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const loopRunning = useRef(false);
+
+  // 저장된 메시지를 표시용 목록으로 변환 (chunk는 뒤따르는 feedback의 머리글로 흡수)
+  const toItems = (msgs: any[]): Item[] => {
+    const out: Item[] = [];
+    let lastChunk: string | null = null;
+    let num = 0;
+    for (const m of msgs) {
+      if (m.kind === "notice") continue;
+      if (m.kind === "chunk") { lastChunk = m.text; continue; }
+      if (m.kind === "feedback") {
+        num += 1;
+        out.push({ who: "bot", kind: "feedback", text: m.text, sentence: lastChunk ?? undefined, num });
+        lastChunk = null;
+        continue;
+      }
+      out.push({ who: m.role === "user" ? "user" : "bot", kind: m.kind, text: m.text });
+    }
+    return out;
+  };
+
+  // 문장별 피드백 루프: stage가 feedback인 동안 서버를 반복 호출
+  const runFeedbackLoop = async () => {
+    if (loopRunning.current) return;
+    loopRunning.current = true;
+    setThinking(true);
+    try {
+      for (;;) {
+        const r = await post(`/api/session/${sessionId}/feedback-next`, {});
+        if (r.feedback) {
+          setItems((p) => [...p, {
+            who: "bot", kind: "feedback", text: r.feedback,
+            sentence: r.sentence, num: r.index + 1,
+          }]);
+          setProgress({ cur: r.index + 1, total: r.total });
+        }
+        if (r.done) break;
+      }
+      setStage("chat");
+      setProgress(null);
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setThinking(false);
+      loopRunning.current = false;
+    }
+  };
 
   useEffect(() => {
     api(`/api/session/${sessionId}`).then((d) => {
       setData(d);
-      setMsgs(d.messages.filter((m: Msg) => m.kind !== "notice"));
+      setItems(toItems(d.messages));
       setStage(d.stage);
       if (d.stage === "done") setCelebrate(true);
+      if (d.stage === "feedback") {
+        setProgress({ cur: d.next_chunk, total: d.chunks_total });
+        runFeedbackLoop();
+      }
     }).catch((e) => setErr(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [msgs, thinking, celebrate]);
+  }, [items, thinking, celebrate]);
 
   if (err && !data) return <ErrorNote msg={err} />;
   if (!data) return <Spinner />;
 
   const topic = data.topic;
-  const draftText = msgs.find((m) => m.kind === "draft")?.text ?? "";
+  const feedbackItems = items.filter((m) => m.kind === "feedback");
 
   const sendDraft = async (force = false) => {
     const text = input.trim();
@@ -52,38 +109,19 @@ export default function Session({
     }
     setSoftWarn(null);
     setErr("");
-    setMsgs((p) => [...p, { role: "user", kind: "draft", text }]);
+    setItems((p) => [...p, { who: "user", kind: "draft", text }]);
     setInput("");
     setThinking(true);
     try {
       const r = await post(`/api/session/${sessionId}/draft`, { text });
-      setMsgs((p) => [...p, { role: "model", kind: "feedback", text: r.feedback }]);
-      setStage("chat");
-      setRevision(text);
-    } catch (e: any) {
-      setErr(e.message);
-      setMsgs((p) => p.slice(0, -1));
-      setInput(text);
-    } finally {
+      setStage("feedback");
+      setProgress({ cur: 0, total: r.chunks_total });
       setThinking(false);
-    }
-  };
-
-  const sendQuestion = async () => {
-    const text = input.trim();
-    if (!text) return;
-    setErr("");
-    setMsgs((p) => [...p, { role: "user", kind: "question", text }]);
-    setInput("");
-    setThinking(true);
-    try {
-      const r = await post(`/api/session/${sessionId}/chat`, { text });
-      setMsgs((p) => [...p, { role: "model", kind: "feedback", text: r.feedback }]);
+      await runFeedbackLoop();
     } catch (e: any) {
       setErr(e.message);
-      setMsgs((p) => p.slice(0, -1));
+      setItems((p) => p.slice(0, -1));
       setInput(text);
-    } finally {
       setThinking(false);
     }
   };
@@ -95,7 +133,7 @@ export default function Session({
     setThinking(true);
     try {
       await post(`/api/session/${sessionId}/revision`, { text });
-      setMsgs((p) => [...p, { role: "user", kind: "revision", text }]);
+      setItems((p) => [...p, { who: "user", kind: "revision", text }]);
       setRevising(false);
       setStage("done");
       setCelebrate(true);
@@ -106,11 +144,26 @@ export default function Session({
     }
   };
 
-  const bubble = (m: Msg, i: number) => {
-    const mine = m.role === "user";
+  const feedbackBubble = (m: Item, i: number) => (
+    <div key={i} className="flex justify-start">
+      <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-[15px] leading-relaxed shadow-sm">
+        {m.num != null && (
+          <p className="mb-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[13px] leading-snug text-indigo-800">
+            <span className="font-bold">{t({ ko: `문장 ${m.num}`, en: `Sentence ${m.num}` })}</span>
+            {m.sentence && <span className="text-indigo-500"> · "{m.sentence}"</span>}
+          </p>
+        )}
+        <span className="whitespace-pre-wrap">{m.text}</span>
+      </div>
+    </div>
+  );
+
+  const bubble = (m: Item, i: number) => {
+    if (m.kind === "feedback") return feedbackBubble(m, i);
+    const mine = m.who === "user";
     const label =
       m.kind === "draft" ? t({ ko: "내가 쓴 글", en: "My writing" })
-      : m.kind === "revision" ? t({ ko: "고쳐 쓴 글", en: "My revised writing" })
+      : m.kind === "revision" ? t({ ko: "다시 쓴 글", en: "My new writing" })
       : null;
     return (
       <div key={i} className={"flex " + (mine ? "justify-end" : "justify-start")}>
@@ -131,6 +184,65 @@ export default function Session({
     );
   };
 
+  // ---------- 다시 쓰기 화면 ('다시 써요' 장치: 피드백을 숨기고 처음부터 다시 쓴다) ----------
+  if (revising && !celebrate) {
+    return (
+      <div className="space-y-4">
+        <Card className="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-indigo-500">
+                {t({ ko: `쓰기 활동 ${data.session_no}`, en: `Writing session ${data.session_no}` })}
+              </p>
+              <p className="text-lg font-bold leading-snug">
+                {t({ ko: "다시 쓰기 ✏️", en: "Rewrite ✏️" })}
+              </p>
+            </div>
+            <button onClick={() => setRevising(false)}
+              className="shrink-0 rounded-full px-3 py-1 text-xs text-slate-400 hover:bg-slate-100">
+              {t({ ko: "← 뒤로", en: "← Back" })}
+            </button>
+          </div>
+          <p className="mt-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm leading-relaxed text-amber-800">
+            💡 {t({
+              ko: "이제 글을 처음부터 다시 써 보세요. 피드백을 생각하면서 쓰세요. 똑같이 쓰지 않아도 괜찮아요.",
+              en: "Now write your text again from the start. Think about the feedback while you write. It does not have to be the same.",
+            })}
+          </p>
+        </Card>
+
+        {peek && (
+          <Card className="max-h-72 space-y-3 overflow-y-auto p-4">
+            {feedbackItems.map((m, i) => feedbackBubble(m, i))}
+          </Card>
+        )}
+
+        <Card className="p-4">
+          <textarea
+            value={revision}
+            onChange={(e) => setRevision(e.target.value)}
+            rows={7}
+            disabled={thinking}
+            placeholder={t({ ko: "여기에 다시 써 주세요…", en: "Write your text again here…" })}
+            className="w-full rounded-xl border border-slate-300 px-4 py-3 text-[15px] leading-relaxed focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          />
+          {err && <div className="mt-2"><ErrorNote msg={err} /></div>}
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <Button small variant="secondary" onClick={() => setPeek(!peek)}>
+              {peek
+                ? t({ ko: "피드백 닫기", en: "Hide feedback" })
+                : t({ ko: "피드백 보기 👀", en: "See feedback 👀" })}
+            </Button>
+            <Button small disabled={thinking || !revision.trim()} onClick={sendRevision}>
+              {thinking ? t({ ko: "내는 중…", en: "Sending…" }) : t({ ko: "다 썼어요! 내기 ✅", en: "Done! Submit ✅" })}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  // ---------- 기본 화면 (초고 → 문장별 피드백 → 검토) ----------
   return (
     <div className="space-y-4">
       {/* 주제 카드 */}
@@ -157,25 +269,35 @@ export default function Session({
 
       {/* 대화 */}
       <div className="space-y-3">
-        {stage === "draft" && msgs.length === 0 && (
+        {stage === "draft" && items.length === 0 && (
           <div className="flex justify-start">
             <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-[15px] leading-relaxed shadow-sm">
               🤖{" "}
               {t({
-                ko: `안녕하세요! 오늘은 "${topic.title.ko}"에 대해 써 봐요. 5~6문장으로 쓰고, 아래의 [글 보내기]를 눌러 주세요.`,
+                ko: `안녕하세요! 오늘은 "${topic.title.ko}"에 대해 써 봐요. 5~6문장을 쓰고, 아래의 [글 보내기]를 눌러 주세요.`,
                 en: `Hello! Today, let's write about "${topic.title.en}". Write 5-6 sentences and press [Send my writing] below.`,
               })}
             </div>
           </div>
         )}
-        {msgs.map(bubble)}
-        {thinking && !revising && (
+        {items.map(bubble)}
+        {thinking && (
           <div className="flex justify-start">
             <div className="rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
-              <span className="inline-flex gap-1">
-                <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "0ms" }} />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "120ms" }} />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "240ms" }} />
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex gap-1">
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "0ms" }} />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "120ms" }} />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "240ms" }} />
+                </span>
+                {progress && progress.total > 0 && (
+                  <span className="text-xs text-slate-400">
+                    {t({
+                      ko: `문장을 읽고 있어요 (${Math.min(progress.cur + 1, progress.total)}/${progress.total})`,
+                      en: `Reading your sentences (${Math.min(progress.cur + 1, progress.total)}/${progress.total})`,
+                    })}
+                  </span>
+                )}
               </span>
             </div>
           </div>
@@ -202,13 +324,13 @@ export default function Session({
         <div ref={bottomRef} />
       </div>
 
-      {err && <ErrorNote msg={err} />}
+      {err && !celebrate && <ErrorNote msg={err} />}
 
-      {/* 입력 영역 */}
+      {/* 초고 입력 */}
       {stage === "draft" && !celebrate && (
         <Card className="p-4">
           <p className="text-sm font-semibold text-slate-600">
-            {t({ ko: "5~6문장으로 써 주세요.", en: "Please write 5-6 sentences." })}
+            {t({ ko: "5~6문장을 써 주세요.", en: "Please write 5-6 sentences." })}
           </p>
           <textarea
             value={input}
@@ -227,35 +349,18 @@ export default function Session({
         </Card>
       )}
 
-      {stage === "chat" && !celebrate && (
+      {/* 검토 단계: 피드백 다 읽으면 다시 쓰기로 */}
+      {stage === "chat" && !celebrate && !thinking && (
         <Card className="p-4">
           <p className="rounded-xl bg-indigo-50 px-3.5 py-2.5 text-sm leading-relaxed text-indigo-800">
             {t({
-              ko: "피드백을 읽어 보세요. 궁금한 것이 있으면 물어보세요. 다 이해했으면 [고쳐 쓴 글 내기]를 눌러 주세요.",
-              en: "Read the feedback. Ask questions if anything is unclear. When you are ready, press [Submit revised writing].",
+              ko: "피드백을 잘 읽어 보세요. 다 읽었으면 아래 버튼을 눌러 주세요.",
+              en: "Please read the feedback carefully. When you finish reading, press the button below.",
             })}
           </p>
-          <div className="mt-3 flex gap-2">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !thinking) {
-                  e.preventDefault();
-                  sendQuestion();
-                }
-              }}
-              disabled={thinking}
-              placeholder={t({ ko: "질문을 써 보세요 (선택)", en: "Ask a question (optional)" })}
-              className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-[15px] focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-            />
-            <Button small variant="secondary" disabled={thinking || !input.trim()} onClick={sendQuestion}>
-              {t({ ko: "보내기", en: "Send" })}
-            </Button>
-          </div>
           <div className="mt-3">
-            <Button full disabled={thinking} onClick={() => setRevising(true)}>
-              {t({ ko: "고쳐 쓴 글 내기 ✏️", en: "Submit revised writing ✏️" })}
+            <Button full onClick={() => { setPeek(false); setRevising(true); }}>
+              {t({ ko: "다시 쓰기 ✏️", en: "Rewrite ✏️" })}
             </Button>
           </div>
         </Card>
@@ -272,12 +377,12 @@ export default function Session({
           <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
             {softWarn === "short"
               ? t({
-                  ko: "5~6문장으로 조금 더 써 볼까요? 그래도 지금 보내고 싶으면 [그대로 보내기]를 눌러 주세요.",
-                  en: "Could you write a bit more (5-6 sentences)? If you still want to send it now, press [Send anyway].",
+                  ko: "5~6문장을 써 주세요. 지금 이대로 보내고 싶으면 [그대로 보내기]를 눌러 주세요.",
+                  en: "Please write 5-6 sentences. If you want to send it as it is, press [Send anyway].",
                 })
               : t({
-                  ko: "5~6문장으로 조금 줄여 볼까요? 그래도 지금 보내고 싶으면 [그대로 보내기]를 눌러 주세요.",
-                  en: "Could you make it a bit shorter (5-6 sentences)? If you still want to send it now, press [Send anyway].",
+                  ko: "글이 조금 길어요. 5~6문장이면 좋아요. 지금 이대로 보내고 싶으면 [그대로 보내기]를 눌러 주세요.",
+                  en: "Your text is a bit long. 5-6 sentences is good. If you want to send it as it is, press [Send anyway].",
                 })}
           </p>
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -286,34 +391,6 @@ export default function Session({
             </Button>
             <Button onClick={() => sendDraft(true)}>
               {t({ ko: "그대로 보내기", en: "Send anyway" })}
-            </Button>
-          </div>
-        </Modal>
-      )}
-
-      {/* 고쳐 쓰기 */}
-      {revising && (
-        <Modal onClose={() => !thinking && setRevising(false)}>
-          <p className="text-lg font-bold">{t({ ko: "고쳐 쓰기 ✏️", en: "Rewrite ✏️" })}</p>
-          <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            {t({
-              ko: "피드백을 생각하면서 글 전체를 다시 써 주세요. 아래에 처음 쓴 글이 있어요.",
-              en: "Rewrite your whole text using the feedback. Your first draft is below to help you.",
-            })}
-          </p>
-          <textarea
-            value={revision}
-            onChange={(e) => setRevision(e.target.value)}
-            rows={7}
-            disabled={thinking}
-            className="mt-3 w-full rounded-xl border border-slate-300 px-4 py-3 text-[15px] leading-relaxed focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-          />
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button variant="secondary" disabled={thinking} onClick={() => setRevising(false)}>
-              {t({ ko: "취소", en: "Cancel" })}
-            </Button>
-            <Button disabled={thinking || !revision.trim()} onClick={sendRevision}>
-              {thinking ? t({ ko: "제출 중…", en: "Submitting…" }) : t({ ko: "제출하기", en: "Submit" })}
             </Button>
           </div>
         </Modal>

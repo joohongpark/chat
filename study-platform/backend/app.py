@@ -41,8 +41,9 @@ KST = ZoneInfo("Asia/Seoul")
 SESSION_COUNT = 3
 MAX_TURNS_CONTEXT = 20  # 최근 20턴(10 user + 10 model)만 Gemini에 전송 (chatbot과 동일)
 
-# --- DB ---
-db.init_db(BASE / "study.db", BASE / "backups")
+# --- DB (STUDY_DB / STUDY_BACKUP_DIR 환경변수로 경로 재지정 가능 — 테스트용) ---
+db.init_db(Path(os.environ.get("STUDY_DB", BASE / "study.db")),
+           Path(os.environ.get("STUDY_BACKUP_DIR", BASE / "backups")))
 
 # --- 관리자 비밀번호: 환경변수 ADMIN_PASSWORD 우선, 없으면 admin_secret 파일(권한 600) ---
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
@@ -209,6 +210,18 @@ def participant_state(p: dict) -> dict:
 # 피드백 파이프라인 (chatbot/app.py의 chat 핸들러 로직 그대로)
 # ---------------------------------------------------------------------------
 
+def split_sentences(text: str) -> list[str]:
+    """초고를 문장 단위로 느슨하게 분리(마침표/물음표/느낌표/줄바꿈 기준).
+    분리가 안 된 덩어리는 그대로 한 번에 챗봇에 전달된다(부드러운 실패)."""
+    parts = re.split(r"(?<=[.!?。！？])\s+|\n+", text.strip())
+    chunks = [p.strip() for p in parts if p and p.strip()]
+    if not chunks:
+        return [text.strip()]
+    if len(chunks) > 10:  # API 호출 상한: 나머지는 마지막 덩어리로 합침
+        chunks = chunks[:9] + [" ".join(chunks[9:])]
+    return chunks
+
+
 def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
     if not client:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY가 설정되지 않았습니다.")
@@ -221,8 +234,8 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
         .replace("{{task_topic}}", topic_ko or "(없음)")
     )
 
-    # 이전 대화 이력 (notice 제외, 최근 MAX_TURNS_CONTEXT 턴만)
-    turns = [m for m in db.get_messages(session_id) if m["kind"] != "notice"]
+    # 이전 대화 이력: 챗봇에 실제로 오간 턴(chunk/feedback)만, 최근 MAX_TURNS_CONTEXT 턴
+    turns = [m for m in db.get_messages(session_id) if m["kind"] in ("chunk", "feedback")]
     history = turns[-MAX_TURNS_CONTEXT:]
     contents = [
         types.Content(role=t["role"], parts=[types.Part(text=t["text"])])
@@ -251,8 +264,7 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
         print(f"[FEEDBACK ERROR] {e}")
         raise HTTPException(status_code=502, detail=f"피드백 생성 중 오류가 발생했습니다: {e}")
 
-    return_kind = "question" if any(m["kind"] == "draft" for m in turns) else "draft"
-    db.append_message(session_id, role="user", kind=return_kind, text=user_message,
+    db.append_message(session_id, role="user", kind="chunk", text=user_message,
                       learner_text=learner_text, rag_examples=rag_examples)
     db.append_message(session_id, role="model", kind="feedback", text=feedback)
     return feedback
@@ -423,15 +435,19 @@ async def session_detail(sid: str, authorization: Optional[str] = Header(default
         for m in db.get_messages(sid)
     ]
     s = settings_dict()
+    chunks = json.loads(sess["chunks"]) if sess["chunks"] else []
     return {
         "id": sid, "session_no": sess["session_no"], "stage": sess["stage"],
         "topic": topic, "messages": msgs,
+        "chunks_total": len(chunks), "next_chunk": sess["next_chunk"],
         "draft_min_chars": s["draft_min_chars"], "draft_max_chars": s["draft_max_chars"],
     }
 
 
 @app.post("/api/session/{sid}/draft")
 async def session_draft(sid: str, req: TextRequest, authorization: Optional[str] = Header(default=None)):
+    """초고 제출: 문장 단위로 분리해 저장하고 stage를 feedback으로 전환.
+    실제 피드백 생성은 /feedback-next를 문장 수만큼 호출하며 진행된다."""
     p = require_participant(authorization)
     sess = db.get_session(sid, p["id"])
     if not sess:
@@ -441,26 +457,34 @@ async def session_draft(sid: str, req: TextRequest, authorization: Optional[str]
     text = req.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="글을 입력해 주세요.")
-    topic = next(t for t in TOPICS if t["id"] == sess["topic_id"])
-    feedback = generate_feedback(sid, text, topic["title"]["ko"])
-    db.set_session_stage(sid, "chat")
-    return {"feedback": feedback}
+    chunks = split_sentences(text)
+    db.append_message(sid, role="user", kind="draft", text=text, learner_text=text)
+    db.set_session_chunks(sid, chunks)
+    return {"chunks_total": len(chunks)}
 
 
-@app.post("/api/session/{sid}/chat")
-async def session_chat(sid: str, req: TextRequest, authorization: Optional[str] = Header(default=None)):
+@app.post("/api/session/{sid}/feedback-next")
+async def session_feedback_next(sid: str, authorization: Optional[str] = Header(default=None)):
+    """다음 문장 하나에 대한 피드백을 생성. 마지막 문장이 끝나면 stage가 chat(검토)이 된다."""
     p = require_participant(authorization)
     sess = db.get_session(sid, p["id"])
     if not sess:
         raise HTTPException(status_code=404, detail="활동을 찾을 수 없습니다.")
-    if sess["stage"] != "chat":
-        raise HTTPException(status_code=409, detail="지금은 질문할 수 없습니다.")
-    text = req.text.strip()
-    if not text:
-        raise HTTPException(status_code=422, detail="내용을 입력해 주세요.")
+    if sess["stage"] != "feedback":
+        raise HTTPException(status_code=409, detail="지금은 피드백 단계가 아닙니다.")
+    chunks = json.loads(sess["chunks"] or "[]")
+    idx = sess["next_chunk"]
+    if idx >= len(chunks):
+        db.set_session_stage(sid, "chat")
+        return {"done": True, "index": idx, "total": len(chunks)}
     topic = next(t for t in TOPICS if t["id"] == sess["topic_id"])
-    feedback = generate_feedback(sid, text, topic["title"]["ko"])
-    return {"feedback": feedback}
+    feedback = generate_feedback(sid, chunks[idx], topic["title"]["ko"])
+    db.advance_chunk(sid)
+    done = idx + 1 >= len(chunks)
+    if done:
+        db.set_session_stage(sid, "chat")
+    return {"done": done, "index": idx, "total": len(chunks),
+            "sentence": chunks[idx], "feedback": feedback}
 
 
 @app.post("/api/session/{sid}/revision")

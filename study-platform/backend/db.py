@@ -105,10 +105,15 @@ def init_db(db_path: str | Path, backup_dir: str | Path) -> None:
                 value           TEXT NOT NULL
             );
         """)
-        try:
-            _conn.execute("ALTER TABLE participants ADD COLUMN unlock_next INTEGER NOT NULL DEFAULT 0")
-        except sqlite3.OperationalError:
-            pass  # 이미 있음
+        for ddl in (
+            "ALTER TABLE participants ADD COLUMN unlock_next INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE sessions ADD COLUMN chunks TEXT",
+            "ALTER TABLE sessions ADD COLUMN next_chunk INTEGER NOT NULL DEFAULT 0",
+        ):
+            try:
+                _conn.execute(ddl)
+            except sqlite3.OperationalError:
+                pass  # 이미 있음
         for k, v in DEFAULT_SETTINGS.items():
             _conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v)
@@ -329,16 +334,28 @@ def create_session(pid: str, session_no: int, topic_id: str) -> dict:
 def set_session_stage(sid: str, stage: str) -> None:
     now = time.time()
     with _lock:
-        if stage == "chat":
-            _db().execute(
-                "UPDATE sessions SET stage = ?, draft_at = ? WHERE id = ?", (stage, now, sid)
-            )
-        elif stage == "done":
+        if stage == "done":
             _db().execute(
                 "UPDATE sessions SET stage = ?, completed_at = ? WHERE id = ?", (stage, now, sid)
             )
         else:
             _db().execute("UPDATE sessions SET stage = ? WHERE id = ?", (stage, sid))
+        _db().commit()
+
+
+def set_session_chunks(sid: str, chunks: list[str]) -> None:
+    """초고를 문장 단위로 나눈 결과를 저장하고 stage를 feedback으로 전환."""
+    with _lock:
+        _db().execute(
+            "UPDATE sessions SET chunks = ?, next_chunk = 0, stage = 'feedback', draft_at = ? WHERE id = ?",
+            (json.dumps(chunks, ensure_ascii=False), time.time(), sid),
+        )
+        _db().commit()
+
+
+def advance_chunk(sid: str) -> None:
+    with _lock:
+        _db().execute("UPDATE sessions SET next_chunk = next_chunk + 1 WHERE id = ?", (sid,))
         _db().commit()
 
 
