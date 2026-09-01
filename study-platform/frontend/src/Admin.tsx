@@ -23,6 +23,7 @@ export default function Admin() {
   const [data, setData] = useState<any>(null);
   const [content, setContent] = useState<any>(null);
   const [detail, setDetail] = useState<any>(null);
+  const [detailTab, setDetailTab] = useState<string>("");
   const [settings, setSettings] = useState<any>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [replaceOpen, setReplaceOpen] = useState(false);
@@ -96,6 +97,12 @@ export default function Admin() {
       setDetail({ loading: true });
       const r = await api(`/api/admin/participant/${pid}`, {}, true);
       setDetail(r);
+      setDetailTab(
+        r.surveys?.pre ? "pre"
+        : r.surveys?.post ? "post"
+        : r.sessions?.length ? `s${r.sessions[0].session_no}`
+        : ""
+      );
     } catch (e: any) {
       setDetail(null);
       setErr(e.message);
@@ -357,80 +364,103 @@ export default function Admin() {
               <p className="mt-2 text-sm text-slate-600">
                 모국어 {detail.participant.first_language || "―"} · 학습 기간 {detail.participant.learn_period ? (LEARN_LABEL[detail.participant.learn_period] ?? detail.participant.learn_period) : "―"} · TOPIK {detail.participant.topik ? (TOPIK_LABEL[detail.participant.topik] ?? detail.participant.topik) : "―"}
               </p>
-              {(["pre", "post"] as const).map((k) =>
-                detail.surveys[k] ? (
-                  <details key={k} className="mt-3 rounded-xl border border-slate-200">
-                    <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-bold select-none hover:bg-slate-50 [&::-webkit-details-marker]:hidden list-none">
-                      <span>{k === "pre" ? "📝 사전 설문" : "📮 사후 설문"}</span>
-                      <span className="font-normal text-xs text-slate-400">{detail.surveys[k].submitted_at} ▾</span>
-                    </summary>
-                    <div className="border-t border-slate-100 px-3 pb-3">
-                    {content ? (() => {
-                      const answers = Object.entries(detail.surveys[k].answers);
-                      const knownAnswers = answers
-                        .filter(([id]) => surveyItemMap[id])
-                        .sort(([a], [b]) => surveyItemMap[a].order - surveyItemMap[b].order);
-                      const unknownAnswers = answers.filter(([id]) => !surveyItemMap[id]);
-                      return (
-                        <div className="mt-2 space-y-2">
-                          {knownAnswers.map(([id, value]) => {
-                            const item = surveyItemMap[id];
-                            return item.type === "open" ? (
-                              <div key={id}>
-                                <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
-                                <div className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-xs">{String(value)}</div>
-                              </div>
-                            ) : (
-                              <div key={id} className="flex items-start justify-between gap-3">
-                                <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
-                                <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700">{String(value)}</span>
+              {(() => {
+                const tabs: { key: string; label: string }[] = [];
+                if (detail.surveys?.pre) tabs.push({ key: "pre", label: "📝 사전 설문" });
+                if (detail.surveys?.post) tabs.push({ key: "post", label: "📮 사후 설문" });
+                (detail.sessions ?? []).forEach((s: any) =>
+                  tabs.push({ key: `s${s.session_no}`, label: `✍️ 쓰기 ${s.session_no}` })
+                );
+                if (tabs.length === 0) {
+                  return <p className="mt-3 text-sm text-slate-400">아직 활동 기록이 없습니다.</p>;
+                }
+                const activeSurvey =
+                  detailTab === "pre" || detailTab === "post" ? detail.surveys[detailTab] : null;
+                const activeSession = detailTab.startsWith("s")
+                  ? (detail.sessions ?? []).find((s: any) => `s${s.session_no}` === detailTab)
+                  : null;
+                return (
+                  <>
+                    <div className="mt-4 flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+                      {tabs.map((tb) => (
+                        <button key={tb.key} onClick={() => setDetailTab(tb.key)}
+                          className={
+                            "rounded-lg px-3 py-1.5 text-xs font-semibold transition " +
+                            (detailTab === tb.key
+                              ? "bg-indigo-600 text-white"
+                              : "text-slate-500 hover:bg-slate-100")
+                          }>
+                          {tb.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-3">
+                      {activeSurvey && (
+                        <>
+                          <p className="text-xs text-slate-400">제출: {activeSurvey.submitted_at}</p>
+                          {content ? (() => {
+                            const answers = Object.entries(activeSurvey.answers);
+                            const knownAnswers = answers
+                              .filter(([id]) => surveyItemMap[id])
+                              .sort(([a], [b]) => surveyItemMap[a].order - surveyItemMap[b].order);
+                            const unknownAnswers = answers.filter(([id]) => !surveyItemMap[id]);
+                            return (
+                              <div className="mt-2 space-y-2">
+                                {knownAnswers.map(([id, value]) => {
+                                  const item = surveyItemMap[id];
+                                  return item.type === "open" ? (
+                                    <div key={id}>
+                                      <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
+                                      <div className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-xs">{String(value)}</div>
+                                    </div>
+                                  ) : (
+                                    <div key={id} className="flex items-start justify-between gap-3">
+                                      <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
+                                      <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700">{String(value)}</span>
+                                    </div>
+                                  );
+                                })}
+                                {unknownAnswers.map(([id, value]) => (
+                                  <div key={id} className="rounded bg-slate-50 px-2 py-1 text-xs">
+                                    <span className="text-slate-400">{id}</span>{" "}
+                                    <span className="font-semibold">{String(value).slice(0, 40)}</span>
+                                  </div>
+                                ))}
                               </div>
                             );
-                          })}
-                          {unknownAnswers.map(([id, value]) => (
-                            <div key={id} className="rounded bg-slate-50 px-2 py-1 text-xs">
-                              <span className="text-slate-400">{id}</span>{" "}
-                              <span className="font-semibold">{String(value).slice(0, 40)}</span>
+                          })() : (
+                            <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
+                              {Object.entries(activeSurvey.answers).map(([id, v]) => (
+                                <div key={id} className="rounded bg-slate-50 px-2 py-1">
+                                  <span className="text-slate-400">{id}</span>{" "}
+                                  <span className="font-semibold">{String(v).slice(0, 40)}</span>
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                      );
-                    })() : (
-                      <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
-                        {Object.entries(detail.surveys[k].answers).map(([id, v]) => (
-                          <div key={id} className="rounded bg-slate-50 px-2 py-1">
-                            <span className="text-slate-400">{id}</span>{" "}
-                            <span className="font-semibold">{String(v).slice(0, 40)}</span>
+                          )}
+                        </>
+                      )}
+                      {activeSession && (
+                        <>
+                          <p className="text-xs text-slate-400">
+                            {activeSession.topic} · {activeSession.stage === "done" ? `완료 ${activeSession.completed_at}` : "진행 중"} · 메시지 {activeSession.messages.length}개
+                          </p>
+                          <div className="mt-2 space-y-1.5">
+                            {activeSession.messages.map((m: any, i: number) => (
+                              <div key={i} className={
+                                "rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap " +
+                                (m.role === "user" ? "bg-indigo-50" : "bg-slate-50")
+                              }>
+                                <span className="font-bold text-slate-400">[{m.kind}]</span> {m.text}
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        </>
+                      )}
                     </div>
-                  </details>
-                ) : null
-              )}
-              {detail.sessions.map((s: any) => (
-                <details key={s.session_no} className="mt-3 rounded-xl border border-slate-200">
-                  <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-bold select-none hover:bg-slate-50 [&::-webkit-details-marker]:hidden list-none">
-                    <span>✍️ 쓰기 {s.session_no} · {s.topic}</span>
-                    <span className="font-normal text-xs text-slate-400">
-                      {s.stage === "done" ? `완료 ${s.completed_at}` : "진행 중"} · 메시지 {s.messages.length}개 ▾
-                    </span>
-                  </summary>
-                  <div className="border-t border-slate-100 px-3 pb-3">
-                  <div className="mt-2 space-y-1.5">
-                    {s.messages.map((m: any, i: number) => (
-                      <div key={i} className={
-                        "rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap " +
-                        (m.role === "user" ? "bg-indigo-50" : "bg-slate-50")
-                      }>
-                        <span className="font-bold text-slate-400">[{m.kind}]</span> {m.text}
-                      </div>
-                    ))}
-                  </div>
-                  </div>
-                </details>
-              ))}
+                  </>
+                );
+              })()}
             </div>
           )}
         </Modal>
