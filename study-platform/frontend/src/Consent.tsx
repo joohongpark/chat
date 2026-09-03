@@ -46,7 +46,7 @@ export default function Consent({
         <h2 className="mt-3 text-lg font-bold">
           {t({ ko: "알겠습니다", en: "We understand" })}
         </h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
+        <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
           {t({
             ko: "동의하지 않으면 연구에 참여할 수 없어요. 시간을 내 주셔서 감사합니다. 마음이 바뀌면 언제든지 다시 시작할 수 있어요.",
             en: "You cannot participate without consent. Thank you for your time. You can start again anytime if you change your mind.",
@@ -77,16 +77,16 @@ export default function Consent({
       {/* 설명서 본문 */}
       <Card className="p-5">
         <h1 className="text-lg font-bold leading-snug">{t(c.title)}</h1>
-        <div className="mt-3 space-y-1 rounded-xl bg-slate-50 p-3 text-[13px] leading-relaxed text-slate-600">
+        <div className="mt-3 space-y-1 rounded-xl bg-stone-50 p-3 text-[13px] leading-relaxed text-stone-600">
           {c.header.map((h: any, i: number) => (
             <p key={i}>{t(h)}</p>
           ))}
         </div>
-        <p className="mt-4 text-[15px] leading-relaxed text-slate-700">{t(c.intro)}</p>
+        <p className="mt-4 text-[15px] leading-relaxed text-stone-700">{t(c.intro)}</p>
         {c.sections.map((s: any, i: number) => (
           <section key={i} className="mt-5">
-            <h2 className="font-bold text-slate-900">{t(s.heading)}</h2>
-            <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-slate-700">
+            <h2 className="font-bold text-stone-900">{t(s.heading)}</h2>
+            <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-stone-700">
               {t(s.body)}
             </p>
           </section>
@@ -96,11 +96,11 @@ export default function Consent({
       {/* 개인정보 */}
       <Card className="p-5">
         <h2 className="font-bold">{t(c.privacy.title)}</h2>
-        <p className="mt-1.5 text-[15px] leading-relaxed text-slate-700">{t(c.privacy.intro)}</p>
+        <p className="mt-1.5 text-[15px] leading-relaxed text-stone-700">{t(c.privacy.intro)}</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[420px] text-[13px]">
             <thead>
-              <tr className="bg-slate-100 text-left text-slate-600">
+              <tr className="bg-stone-100 text-left text-stone-600">
                 <th className="rounded-l-lg p-2.5">{t({ ko: "수집 항목", en: "Items" })}</th>
                 <th className="p-2.5">{t({ ko: "수집 및 이용 목적", en: "Purpose" })}</th>
                 <th className="rounded-r-lg p-2.5">{t({ ko: "보유 및 이용 기간", en: "Retention" })}</th>
@@ -108,7 +108,7 @@ export default function Consent({
             </thead>
             <tbody>
               {c.privacy.table.map((r: any, i: number) => (
-                <tr key={i} className="border-b border-slate-100">
+                <tr key={i} className="border-b border-stone-100">
                   <td className="p-2.5 align-top">{t(r.items)}</td>
                   <td className="p-2.5 align-top">{t(r.purpose)}</td>
                   <td className="p-2.5 align-top">{t(r.retention)}</td>
@@ -117,7 +117,7 @@ export default function Consent({
             </tbody>
           </table>
         </div>
-        <p className="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-slate-500">
+        <p className="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-stone-500">
           {t(c.privacy.notes)}
         </p>
         <p className="mt-4 text-[15px] font-semibold">{t(c.privacy.question)}</p>
@@ -127,7 +127,7 @@ export default function Consent({
       {/* 동의 확인 */}
       <Card className="p-5">
         <h2 className="font-bold">{t(c.confirm_heading)}</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-stone-500">
           {t({
             ko: "아래 내용을 하나씩 읽고 확인해 주세요.",
             en: "Please read and confirm each statement below.",
@@ -158,7 +158,7 @@ export default function Consent({
             </Button>
           )}
           {!ready && !anyDeclined && (
-            <p className="text-center text-xs text-slate-400">
+            <p className="text-center text-xs text-stone-400">
               {t({
                 ko: "모든 항목을 확인하고 동의를 선택하면 시작할 수 있어요.",
                 en: "Confirm all items and select agree to continue.",

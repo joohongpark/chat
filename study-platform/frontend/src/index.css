@@ -3,6 +3,21 @@
 @theme {
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+
+  /* 포스터와 동일한 크림슨 패밀리 (기준색 #8b0029) */
+  --color-crimson-50: #fbf4f6;
+  --color-crimson-100: #f6e3e9;
+  --color-crimson-200: #ecc4d0;
+  --color-crimson-300: #dc93a8;
+  --color-crimson-400: #c55c7d;
+  --color-crimson-500: #a92e55;
+  --color-crimson-600: #8b0029;
+  --color-crimson-700: #740228;
+  --color-crimson-800: #5f0523;
+  --color-crimson-900: #4d081f;
+
+  /* 크림지 배경 */
+  --color-paper: #f6f1e8;
 }
 
 html {
@@ -10,5 +25,5 @@ html {
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 font-sans antialiased;
+  @apply bg-paper text-stone-800 font-sans antialiased;
 }

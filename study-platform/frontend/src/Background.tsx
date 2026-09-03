@@ -37,13 +37,13 @@ export default function Background({
         {bg.questions.map((q: any) => (
           <div key={q.id}>
             <p className="font-semibold text-[15px]">{q.text.ko}</p>
-            <p className="mt-0.5 text-[13px] italic text-slate-500">{q.text.en}</p>
+            <p className="mt-0.5 text-[13px] italic text-stone-500">{q.text.en}</p>
             {q.type === "choice" ? (
               <div className="mt-2 space-y-2">
                 {q.options.map((o: any) => (
                   <ChoiceRow key={o.value} selected={answers[q.id] === o.value}
                     onSelect={() => setAnswers((p) => ({ ...p, [q.id]: o.value }))}>
-                    {o.ko} <span className="text-slate-400">· {o.en}</span>
+                    {o.ko} <span className="text-stone-400">· {o.en}</span>
                   </ChoiceRow>
                 ))}
               </div>
@@ -52,7 +52,7 @@ export default function Background({
                 value={answers[q.id] ?? ""}
                 onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))}
                 placeholder={t(q.placeholder)}
-                className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-[15px] focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 text-[15px] focus:border-crimson-500 focus:outline-none focus:ring-2 focus:ring-crimson-200"
               />
             )}
           </div>

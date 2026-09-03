@@ -90,24 +90,24 @@ export default function Participant({ content }: { content: Content }) {
   const langToggle = (
     <button
       onClick={() => setLang(lang === "ko" ? "en" : "ko")}
-      className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+      className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-100"
     >
       {lang === "ko" ? "English" : "한국어"}
     </button>
   );
 
   const header = (
-    <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur">
+    <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/80 backdrop-blur">
       <div className="mx-auto flex max-w-xl items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="text-lg">✍️</span>
-          <span className="text-sm font-bold text-slate-800">
+          <span className="text-sm font-bold text-stone-800">
             {t({ ko: "한국어 쓰기 연습", en: "Korean Writing Practice" })}
           </span>
         </div>
         <div className="flex items-center gap-2">
           {state && phase === "app" && (
-            <span className="hidden text-xs text-slate-400 sm:inline">
+            <span className="hidden text-xs text-stone-400 sm:inline">
               {t({ ko: `…${state.phone_tail} 번호로 참여 중`, en: `Signed in as …${state.phone_tail}` })}
             </span>
           )}
@@ -126,7 +126,7 @@ export default function Participant({ content }: { content: Content }) {
         <h1 className="text-xl font-bold">
           {t({ ko: "안녕하세요! 👋", en: "Welcome! 👋" })}
         </h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
+        <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
           {t({
             ko: "AI 챗봇과 함께 한국어 쓰기를 연습하는 연구입니다. 전화번호를 입력하고 시작해 주세요.",
             en: "This is a study where you practice Korean writing with an AI chatbot. Enter your phone number to begin.",
@@ -145,7 +145,7 @@ export default function Participant({ content }: { content: Content }) {
             value={phone}
             onChange={(e) => setPhone(formatPhone(e.target.value))}
             placeholder="010-1234-5678"
-            className="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg tracking-wide focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            className="w-full rounded-xl border border-stone-300 px-4 py-3 text-lg tracking-wide focus:border-crimson-500 focus:outline-none focus:ring-2 focus:ring-crimson-200"
           />
           {err && <ErrorNote msg={err} />}
           <Button full disabled={busy || !phone.trim()} type="submit">
@@ -154,7 +154,7 @@ export default function Participant({ content }: { content: Content }) {
               : t({ ko: "시작하기", en: "Start" })}
           </Button>
         </form>
-        <p className="mt-4 text-xs leading-relaxed text-slate-400">
+        <p className="mt-4 text-xs leading-relaxed text-stone-400">
           {t({
             ko: "처음 오셨으면 연구 안내를 먼저 보여 드려요. 전에 참여했으면 하던 곳에서 이어서 해요.",
             en: "If you are new, we will show you the study information first. If you have participated before, you will continue where you left off.",
@@ -169,7 +169,7 @@ export default function Participant({ content }: { content: Content }) {
         <h2 className="mt-3 text-lg font-bold">
           {t({ ko: "모집이 끝났어요", en: "Recruitment has ended" })}
         </h2>
-        <p className="mt-2 text-[15px] text-slate-600">
+        <p className="mt-2 text-[15px] text-stone-600">
           {t({
             ko: "지금은 새로운 참여를 받지 않습니다. 관심을 가져 주셔서 감사합니다!",
             en: "We are not accepting new participants at the moment. Thank you for your interest!",
@@ -201,7 +201,7 @@ export default function Participant({ content }: { content: Content }) {
           <h2 className="mt-3 text-lg font-bold">
             {t({ ko: "참여해 주셔서 감사합니다", en: "Thank you for your interest" })}
           </h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
+          <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
             {t({
               ko: "이 연구는 한국어를 배우는 외국인 학생을 위한 연구예요. 한국어가 모국어인 분은 참여할 수 없어요. 관심을 가져 주셔서 감사합니다!",
               en: "This study is for international students learning Korean. Native Korean speakers cannot participate. Thank you for your interest!",

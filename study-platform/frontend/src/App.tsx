@@ -32,7 +32,7 @@ export default function App() {
   return (
     <LangContext.Provider value={{ lang, setLang }}>
       {err ? (
-        <div className="mx-auto max-w-md p-8 text-center text-slate-500">
+        <div className="mx-auto max-w-md p-8 text-center text-stone-500">
           연결에 문제가 있어요. 잠시 후 다시 열어 주세요.
           <br />
           Connection problem. Please try again later.

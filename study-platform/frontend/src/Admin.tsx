@@ -146,7 +146,7 @@ export default function Admin() {
               type="password" inputMode="numeric" pattern="[0-9]*"
               value={pw} onChange={(e) => setPw(e.target.value)}
               placeholder="관리자 비밀번호"
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              className="w-full rounded-xl border border-stone-300 px-4 py-3 focus:border-crimson-500 focus:outline-none focus:ring-2 focus:ring-crimson-200"
             />
             {err && <ErrorNote msg={err} />}
             <Button full type="submit" disabled={!pw}>로그인</Button>
@@ -203,8 +203,8 @@ export default function Admin() {
           ["완료", completed],
         ].map(([label, n]) => (
           <Card key={label as string} className="p-4 text-center">
-            <p className="text-2xl font-bold text-indigo-600">{n}</p>
-            <p className="text-xs text-slate-500">{label}</p>
+            <p className="text-2xl font-bold text-crimson-600">{n}</p>
+            <p className="text-xs text-stone-500">{label}</p>
           </Card>
         ))}
       </div>
@@ -212,7 +212,7 @@ export default function Admin() {
       {/* 설정 */}
       <Card className="p-5">
         <h2 className="font-bold">⚙️ 설정</h2>
-        <p className="mt-1 text-xs text-slate-400">초고 길이 기준: 학습자가 이 범위를 벗어난 초고를 보내려 하면 "조금 짧아요/길어요" 확인창이 한 번 뜹니다. 제출 자체를 막지는 않습니다. 저장하면 즉시 적용됩니다.</p>
+        <p className="mt-1 text-xs text-stone-400">초고 길이 기준: 학습자가 이 범위를 벗어난 초고를 보내려 하면 "조금 짧아요/길어요" 확인창이 한 번 뜹니다. 제출 자체를 막지는 않습니다. 저장하면 즉시 적용됩니다.</p>
         <div className="mt-3 grid grid-cols-2 gap-4 md:grid-cols-5">
           {[
             ["min_gap_days", "활동 간 최소 간격(일)"],
@@ -221,29 +221,29 @@ export default function Admin() {
             ["draft_max_chars", "초고 '긺' 안내 기준(글자)"],
           ].map(([key, label]) => (
             <label key={key} className="text-sm">
-              <span className="text-slate-500">{label}</span>
+              <span className="text-stone-500">{label}</span>
               <input
                 type="number"
                 value={settings?.[key] ?? ""}
                 onChange={(e) => setSettings({ ...settings, [key]: Number(e.target.value) })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
               />
             </label>
           ))}
           <label className="text-sm">
-            <span className="text-slate-500">피드백 모델</span>
+            <span className="text-stone-500">피드백 모델</span>
             <input
               value={settings?.model_name ?? ""}
               onChange={(e) => setSettings({ ...settings, model_name: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
             />
           </label>
           <label className="text-sm">
-            <span className="text-slate-500">전문가 설문 접속 코드 (비우면 코드 없이 접속)</span>
+            <span className="text-stone-500">전문가 설문 접속 코드 (비우면 코드 없이 접속)</span>
             <input
               value={settings?.expert_code ?? ""}
               onChange={(e) => setSettings({ ...settings, expert_code: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
             />
           </label>
         </div>
@@ -253,7 +253,7 @@ export default function Admin() {
               type="checkbox"
               checked={!!settings?.recruitment_open}
               onChange={(e) => setSettings({ ...settings, recruitment_open: e.target.checked })}
-              className="h-5 w-5 accent-indigo-600"
+              className="h-5 w-5 accent-crimson-600"
             />
             신규 모집 열림 (끄면 "모집이 끝났어요" 표시)
           </label>
@@ -267,7 +267,7 @@ export default function Admin() {
       <Card className="overflow-x-auto p-0">
         <table className="w-full min-w-[900px] text-sm">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+            <tr className="border-b border-stone-200 bg-stone-50 text-left text-xs text-stone-500">
               <th className="p-3">전화번호</th>
               <th className="p-3">동의 일시</th>
               <th className="p-3">상태</th>
@@ -280,26 +280,26 @@ export default function Admin() {
           </thead>
           <tbody>
             {ps.length === 0 && (
-              <tr><td colSpan={8} className="p-8 text-center text-slate-400">아직 참여자가 없습니다.</td></tr>
+              <tr><td colSpan={8} className="p-8 text-center text-stone-400">아직 참여자가 없습니다.</td></tr>
             )}
             {ps.map((p) => (
-              <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50">
+              <tr key={p.id} className="border-b border-stone-100 hover:bg-stone-50">
                 <td className="p-3 font-mono font-semibold">{p.phone}</td>
-                <td className="p-3 text-slate-500">{p.consented_at}</td>
+                <td className="p-3 text-stone-500">{p.consented_at}</td>
                 <td className="p-3">
                   <span className={
                     "rounded-full px-2 py-0.5 text-xs font-semibold " +
                     (p.step === "done" ? "bg-emerald-100 text-emerald-700"
-                      : p.ineligible ? "bg-slate-100 text-slate-400"
-                      : "bg-indigo-50 text-indigo-700")
+                      : p.ineligible ? "bg-stone-100 text-stone-400"
+                      : "bg-crimson-50 text-crimson-700")
                   }>
                     {STEP_LABEL[p.step] ?? p.step}
                   </span>
                   {p.delayed && <span className="ml-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-600" title="다음 할 일이 열려 있는데 2일 넘게 활동 없음">지연</span>}
                   {p.step === "session_locked" && p.next_open_at && (
                     <>
-                      <span className="ml-1 text-xs text-slate-400">({p.next_open_at.slice(5, 10)} 오픈)</span>
-                      <button onClick={async () => { if (!window.confirm("이 참여자의 다음 쓰기 활동을 지금 바로 열어줄까요?")) return; try { await post(`/api/admin/participant/${p.id}/unlock`, {}, true); await load(); } catch (e: any) { setErr(e.message); } }} className="ml-2 rounded-full border border-indigo-200 px-2 py-0.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50">잠금 해제</button>
+                      <span className="ml-1 text-xs text-stone-400">({p.next_open_at.slice(5, 10)} 오픈)</span>
+                      <button onClick={async () => { if (!window.confirm("이 참여자의 다음 쓰기 활동을 지금 바로 열어줄까요?")) return; try { await post(`/api/admin/participant/${p.id}/unlock`, {}, true); await load(); } catch (e: any) { setErr(e.message); } }} className="ml-2 rounded-full border border-crimson-200 px-2 py-0.5 text-xs font-semibold text-crimson-600 hover:bg-crimson-50">잠금 해제</button>
                     </>
                   )}
                 </td>
@@ -312,9 +312,9 @@ export default function Admin() {
                   {p.topik ? (TOPIK_LABEL[p.topik] ?? p.topik) : "―"}
                   {p.warn_topik && <span className="ml-1 text-amber-500" title="TOPIK 3급 이상 응답">⚠️</span>}
                 </td>
-                <td className="p-3 text-slate-500">{p.last_activity}</td>
+                <td className="p-3 text-stone-500">{p.last_activity}</td>
                 <td className="p-3">
-                  <button onClick={() => openDetail(p.id)} className="text-xs font-semibold text-indigo-600 hover:underline">
+                  <button onClick={() => openDetail(p.id)} className="text-xs font-semibold text-crimson-600 hover:underline">
                     상세
                   </button>
                 </td>
@@ -332,17 +332,17 @@ export default function Admin() {
             <Button small variant="secondary" onClick={() => download("/api/admin/export/experts", "experts.csv")}>전문가 CSV</Button>
           </div>
         </div>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-stone-400">
           설문 주소: <span className="font-mono">/expert</span>
           {settings?.expert_code ? <> · 접속 코드: <span className="font-mono font-semibold">{settings.expert_code}</span></> : " · 접속 코드 없음"}
         </p>
         {experts.length === 0 ? (
-          <p className="mt-4 text-center text-sm text-slate-400">아직 응답이 없습니다.</p>
+          <p className="mt-4 text-center text-sm text-stone-400">아직 응답이 없습니다.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+                <tr className="border-b border-stone-200 bg-stone-50 text-left text-xs text-stone-500">
                   <th className="p-2.5">응답</th>
                   <th className="p-2.5">제출 일시</th>
                   <th className="p-2.5">교육 경력</th>
@@ -354,15 +354,15 @@ export default function Admin() {
               </thead>
               <tbody>
                 {experts.map((r, i) => (
-                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <tr key={r.id} className="border-b border-stone-100 hover:bg-stone-50">
                     <td className="p-2.5 font-semibold">{String.fromCharCode(65 + i)}</td>
-                    <td className="p-2.5 text-slate-500">{r.submitted_at}</td>
+                    <td className="p-2.5 text-stone-500">{r.submitted_at}</td>
                     <td className="p-2.5">{r.answers.career}</td>
                     <td className="p-2.5">{r.answers.writing_period}</td>
                     <td className="p-2.5">{r.answers.level}</td>
                     <td className="p-2.5">{r.answers.ai_exp}{r.answers.ai_tools ? ` (${r.answers.ai_tools})` : ""}</td>
                     <td className="p-2.5">
-                      <button onClick={() => setExpertDetail(r)} className="text-xs font-semibold text-indigo-600 hover:underline">상세</button>
+                      <button onClick={() => setExpertDetail(r)} className="text-xs font-semibold text-crimson-600 hover:underline">상세</button>
                       <button onClick={async () => {
                         if (!window.confirm("이 전문가 응답을 삭제합니다 (테스트 응답 정리용).\n삭제 전 자동 백업이 만들어집니다. 계속할까요?")) return;
                         try { await api(`/api/admin/experts/${r.id}`, { method: "DELETE" }, true); await load(); }
@@ -382,32 +382,32 @@ export default function Admin() {
         <Modal onClose={() => setExpertDetail(null)}>
           <div className="max-h-[75vh] overflow-y-auto">
             <p className="text-lg font-bold">전문가 응답 상세</p>
-            <p className="mt-1 text-xs text-slate-400">제출: {expertDetail.submitted_at}</p>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-1 text-xs text-stone-400">제출: {expertDetail.submitted_at}</p>
+            <p className="mt-2 text-sm text-stone-600">
               경력 {expertDetail.answers.career} · 쓰기 경험 {expertDetail.answers.writing_period} · 지도 {expertDetail.answers.level} · 현재 활동 {expertDetail.answers.active} · AI {expertDetail.answers.ai_exp}
             </p>
             {[1, 2, 3, 4, 5, 6].map((no) => (
-              <div key={no} className="mt-3 rounded-lg bg-slate-50 p-3 text-xs">
+              <div key={no} className="mt-3 rounded-lg bg-stone-50 p-3 text-xs">
                 <p className="font-bold">사례 {no}</p>
                 <p className="mt-1">문법: {[1, 2, 3, 4, 5, 6, 7].map((k) => expertDetail.answers[`c${no}_ga${k}`] ?? "―").join(" · ")}</p>
                 <p>이해: {[1, 2, 3, 4, 5].map((k) => expertDetail.answers[`c${no}_uc${k}`] ?? "―").join(" · ")}</p>
                 {expertDetail.answers[`c${no}_ga_open`] && (
-                  <p className="mt-1 whitespace-pre-wrap text-slate-600">✎ {expertDetail.answers[`c${no}_ga_open`]}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-stone-600">✎ {expertDetail.answers[`c${no}_ga_open`]}</p>
                 )}
               </div>
             ))}
-            <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs">
+            <div className="mt-3 rounded-lg bg-stone-50 p-3 text-xs">
               <p className="font-bold">교육적 활용 가능성</p>
               <p className="mt-1">{[1, 2, 3, 4, 5, 6].map((k) => expertDetail.answers[`ea${k}`] ?? "―").join(" · ")}</p>
             </div>
             {["open1", "open2", "open3", "app_hard", "app_reason"].map((k) =>
               expertDetail.answers[k] ? (
                 <div key={k} className="mt-3">
-                  <p className="text-xs font-bold text-slate-500">{
+                  <p className="text-xs font-bold text-stone-500">{
                     { open1: "서술형 1 (유용한 점)", open2: "서술형 2 (한계·개선점)", open3: "서술형 3 (병행 활용 유의점)",
                       app_hard: "부록: 어려운 문항 번호", app_reason: "부록: 이유·제안" }[k]
                   }</p>
-                  <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs">{expertDetail.answers[k]}</p>
+                  <p className="mt-1 whitespace-pre-wrap rounded-lg bg-stone-50 p-3 text-xs">{expertDetail.answers[k]}</p>
                 </div>
               ) : null
             )}
@@ -416,12 +416,12 @@ export default function Admin() {
       )}
 
       {/* 위험 구역: 실수 방지를 위해 기본 접힘, 펼쳐야 버튼이 보임 */}
-      <details className="rounded-2xl border border-slate-200 bg-white">
-        <summary className="cursor-pointer select-none rounded-2xl px-5 py-3 text-sm text-slate-400 hover:bg-slate-50 list-none [&::-webkit-details-marker]:hidden">
+      <details className="rounded-2xl border border-stone-200 bg-white">
+        <summary className="cursor-pointer select-none rounded-2xl px-5 py-3 text-sm text-stone-400 hover:bg-stone-50 list-none [&::-webkit-details-marker]:hidden">
           연구 종료 후 개인정보 파기 도구 ▸
         </summary>
-        <div className="border-t border-slate-100 px-5 py-4">
-          <p className="text-sm text-slate-500">
+        <div className="border-t border-stone-100 px-5 py-4">
+          <p className="text-sm text-stone-500">
             사례 지급이 모두 끝난 뒤에만 실행하세요. 모든 전화번호가 참여 코드(P01, P02…)로 바뀌고,
             전화번호가 담긴 기존 백업 파일도 함께 파기됩니다. 되돌릴 수 없습니다.
           </p>
@@ -435,13 +435,13 @@ export default function Admin() {
       {replaceOpen && (
         <Modal onClose={() => setReplaceOpen(false)}>
           <p className="text-lg font-bold">정말 치환할까요?</p>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          <p className="mt-2 text-sm leading-relaxed text-stone-600">
             전화번호 원본은 어디에도 남지 않습니다. 사례 지급이 끝났는지 다시 확인하세요.
             계속하려면 아래에 <b>치환</b>이라고 입력하세요.
           </p>
           <input
             value={replaceText} onChange={(e) => setReplaceText(e.target.value)}
-            className="mt-3 w-full rounded-xl border border-slate-300 px-4 py-2.5"
+            className="mt-3 w-full rounded-xl border border-stone-300 px-4 py-2.5"
             placeholder="치환"
           />
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -465,8 +465,8 @@ export default function Admin() {
                   참여자 삭제
                 </Button>
               </div>
-              <p className="mt-1 text-xs text-slate-400">동의: {detail.participant.consented_at}</p>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-1 text-xs text-stone-400">동의: {detail.participant.consented_at}</p>
+              <p className="mt-2 text-sm text-stone-600">
                 모국어 {detail.participant.first_language || "―"} · 학습 기간 {detail.participant.learn_period ? (LEARN_LABEL[detail.participant.learn_period] ?? detail.participant.learn_period) : "―"} · TOPIK {detail.participant.topik ? (TOPIK_LABEL[detail.participant.topik] ?? detail.participant.topik) : "―"}
               </p>
               {(() => {
@@ -477,7 +477,7 @@ export default function Admin() {
                   tabs.push({ key: `s${s.session_no}`, label: `✍️ 쓰기 ${s.session_no}` })
                 );
                 if (tabs.length === 0) {
-                  return <p className="mt-3 text-sm text-slate-400">아직 활동 기록이 없습니다.</p>;
+                  return <p className="mt-3 text-sm text-stone-400">아직 활동 기록이 없습니다.</p>;
                 }
                 const activeSurvey =
                   detailTab === "pre" || detailTab === "post" ? detail.surveys[detailTab] : null;
@@ -486,14 +486,14 @@ export default function Admin() {
                   : null;
                 return (
                   <>
-                    <div className="mt-4 flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+                    <div className="mt-4 flex flex-wrap gap-1.5 border-b border-stone-200 pb-2">
                       {tabs.map((tb) => (
                         <button key={tb.key} onClick={() => setDetailTab(tb.key)}
                           className={
                             "rounded-lg px-3 py-1.5 text-xs font-semibold transition " +
                             (detailTab === tb.key
-                              ? "bg-indigo-600 text-white"
-                              : "text-slate-500 hover:bg-slate-100")
+                              ? "bg-crimson-600 text-white"
+                              : "text-stone-500 hover:bg-stone-100")
                           }>
                           {tb.label}
                         </button>
@@ -502,7 +502,7 @@ export default function Admin() {
                     <div className="mt-3">
                       {activeSurvey && (
                         <>
-                          <p className="text-xs text-slate-400">제출: {activeSurvey.submitted_at}</p>
+                          <p className="text-xs text-stone-400">제출: {activeSurvey.submitted_at}</p>
                           {content ? (() => {
                             const answers = Object.entries(activeSurvey.answers);
                             const knownAnswers = answers
@@ -515,19 +515,19 @@ export default function Admin() {
                                   const item = surveyItemMap[id];
                                   return item.type === "open" ? (
                                     <div key={id}>
-                                      <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
-                                      <div className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-xs">{String(value)}</div>
+                                      <p className="text-xs text-stone-600">{item.order}. {item.ko}</p>
+                                      <div className="mt-1 whitespace-pre-wrap rounded-lg bg-stone-50 px-3 py-2 text-xs">{String(value)}</div>
                                     </div>
                                   ) : (
                                     <div key={id} className="flex items-start justify-between gap-3">
-                                      <p className="text-xs text-slate-600">{item.order}. {item.ko}</p>
-                                      <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700">{String(value)}</span>
+                                      <p className="text-xs text-stone-600">{item.order}. {item.ko}</p>
+                                      <span className="shrink-0 rounded-full bg-crimson-50 px-2 py-0.5 text-xs font-bold text-crimson-700">{String(value)}</span>
                                     </div>
                                   );
                                 })}
                                 {unknownAnswers.map(([id, value]) => (
-                                  <div key={id} className="rounded bg-slate-50 px-2 py-1 text-xs">
-                                    <span className="text-slate-400">{id}</span>{" "}
+                                  <div key={id} className="rounded bg-stone-50 px-2 py-1 text-xs">
+                                    <span className="text-stone-400">{id}</span>{" "}
                                     <span className="font-semibold">{String(value).slice(0, 40)}</span>
                                   </div>
                                 ))}
@@ -536,8 +536,8 @@ export default function Admin() {
                           })() : (
                             <div className="mt-1 grid grid-cols-4 gap-1 text-xs">
                               {Object.entries(activeSurvey.answers).map(([id, v]) => (
-                                <div key={id} className="rounded bg-slate-50 px-2 py-1">
-                                  <span className="text-slate-400">{id}</span>{" "}
+                                <div key={id} className="rounded bg-stone-50 px-2 py-1">
+                                  <span className="text-stone-400">{id}</span>{" "}
                                   <span className="font-semibold">{String(v).slice(0, 40)}</span>
                                 </div>
                               ))}
@@ -548,7 +548,7 @@ export default function Admin() {
                       {activeSession && (
                         <>
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-stone-400">
                               {activeSession.topic} · {activeSession.stage === "done" ? `완료 ${activeSession.completed_at}` : "진행 중"} · 메시지 {activeSession.messages.length}개
                             </p>
                             <button
@@ -573,9 +573,9 @@ export default function Admin() {
                             {activeSession.messages.map((m: any, i: number) => (
                               <div key={i} className={
                                 "rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap " +
-                                (m.role === "user" ? "bg-indigo-50" : "bg-slate-50")
+                                (m.role === "user" ? "bg-crimson-50" : "bg-stone-50")
                               }>
-                                <span className="font-bold text-slate-400">[{m.kind}]</span> {m.text}
+                                <span className="font-bold text-stone-400">[{m.kind}]</span> {m.text}
                               </div>
                             ))}
                           </div>

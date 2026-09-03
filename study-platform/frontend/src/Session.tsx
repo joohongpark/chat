@@ -154,11 +154,11 @@ export default function Session({
 
   const feedbackBubble = (m: Item, i: number) => (
     <div key={i} className="flex justify-start">
-      <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-[15px] leading-relaxed shadow-sm">
+      <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-stone-200 bg-white px-4 py-3 text-[15px] leading-relaxed shadow-sm">
         {m.num != null && (
-          <p className="mb-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[13px] leading-snug text-indigo-800">
+          <p className="mb-1.5 rounded-lg bg-crimson-50 px-2.5 py-1.5 text-[13px] leading-snug text-crimson-800">
             <span className="font-bold">{t({ ko: `문장 ${m.num}`, en: `Sentence ${m.num}` })}</span>
-            {m.sentence && <span className="text-indigo-500"> · "{m.sentence}"</span>}
+            {m.sentence && <span className="text-crimson-500"> · "{m.sentence}"</span>}
           </p>
         )}
         <span className="whitespace-pre-wrap">{m.text}</span>
@@ -178,11 +178,11 @@ export default function Session({
         <div className={
           "max-w-[85%] rounded-2xl px-4 py-3 text-[15px] leading-relaxed whitespace-pre-wrap " +
           (mine
-            ? "bg-indigo-600 text-white rounded-br-md"
-            : "bg-white border border-slate-200 shadow-sm rounded-bl-md")
+            ? "bg-crimson-600 text-white rounded-br-md"
+            : "bg-white border border-stone-200 shadow-sm rounded-bl-md")
         }>
           {label && (
-            <p className={"mb-1 text-[11px] font-bold " + (mine ? "text-indigo-200" : "text-slate-400")}>
+            <p className={"mb-1 text-[11px] font-bold " + (mine ? "text-crimson-200" : "text-stone-400")}>
               {label}
             </p>
           )}
@@ -199,7 +199,7 @@ export default function Session({
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-indigo-500">
+              <p className="text-xs font-bold text-crimson-500">
                 {t({ ko: `쓰기 활동 ${data.session_no}`, en: `Writing session ${data.session_no}` })}
               </p>
               <p className="text-lg font-bold leading-snug">
@@ -207,7 +207,7 @@ export default function Session({
               </p>
             </div>
             <button onClick={() => setRevising(false)}
-              className="shrink-0 rounded-full px-3 py-1 text-xs text-slate-400 hover:bg-slate-100">
+              className="shrink-0 rounded-full px-3 py-1 text-xs text-stone-400 hover:bg-stone-100">
               {t({ ko: "← 뒤로", en: "← Back" })}
             </button>
           </div>
@@ -232,7 +232,7 @@ export default function Session({
             rows={7}
             disabled={thinking}
             placeholder={t({ ko: "여기에 다시 써 주세요…", en: "Write your text again here…" })}
-            className="w-full rounded-xl border border-slate-300 px-4 py-3 text-[15px] leading-relaxed focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            className="w-full rounded-xl border border-stone-300 px-4 py-3 text-[15px] leading-relaxed focus:border-crimson-500 focus:outline-none focus:ring-2 focus:ring-crimson-200"
           />
           {err && <div className="mt-2"><ErrorNote msg={err} /></div>}
           <div className="mt-3 flex items-center justify-between gap-2">
@@ -257,14 +257,14 @@ export default function Session({
       <Card className="p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-bold text-indigo-500">
+            <p className="text-xs font-bold text-crimson-500">
               {t({ ko: `쓰기 활동 ${data.session_no}`, en: `Writing session ${data.session_no}` })}
               {" · "}
               {t({ ko: "오늘의 주제", en: "Today's topic" })}
             </p>
             <p className="text-lg font-bold leading-snug">{t(topic.title)}</p>
           </div>
-          <button onClick={onExit} className="shrink-0 rounded-full px-3 py-1 text-xs text-slate-400 hover:bg-slate-100">
+          <button onClick={onExit} className="shrink-0 rounded-full px-3 py-1 text-xs text-stone-400 hover:bg-stone-100">
             {t({ ko: "← 나가기", en: "← Back" })}
           </button>
         </div>
@@ -279,7 +279,7 @@ export default function Session({
       <div className="space-y-3">
         {stage === "draft" && items.length === 0 && (
           <div className="flex justify-start">
-            <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-[15px] leading-relaxed shadow-sm">
+            <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-stone-200 bg-white px-4 py-3 text-[15px] leading-relaxed shadow-sm">
               🤖{" "}
               {t({
                 ko: `안녕하세요! 오늘은 "${topic.title.ko}"에 대해 써 봐요. 5~6문장을 쓰고, 아래의 [글 보내기]를 눌러 주세요.`,
@@ -291,15 +291,15 @@ export default function Session({
         {items.map(bubble)}
         {thinking && (
           <div className="flex justify-start">
-            <div className="rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <div className="rounded-2xl rounded-bl-md border border-stone-200 bg-white px-4 py-3 shadow-sm">
               <span className="inline-flex items-center gap-2">
                 <span className="inline-flex gap-1">
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "0ms" }} />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "120ms" }} />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-300" style={{ animationDelay: "240ms" }} />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-stone-300" style={{ animationDelay: "0ms" }} />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-stone-300" style={{ animationDelay: "120ms" }} />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-stone-300" style={{ animationDelay: "240ms" }} />
                 </span>
                 {progress && progress.total > 0 && (
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-stone-400">
                     {t({
                       ko: `문장을 읽고 있어요 (${Math.min(progress.cur + 1, progress.total)}/${progress.total})`,
                       en: `Reading your sentences (${Math.min(progress.cur + 1, progress.total)}/${progress.total})`,
@@ -318,7 +318,7 @@ export default function Session({
                 ? t({ ko: "쓰기 활동을 모두 마쳤어요!", en: "You finished all the writing sessions!" })
                 : t({ ko: "오늘 쓰기 활동이 끝났어요!", en: "Today's writing session is done!" })}
             </p>
-            <p className="mt-1 text-[15px] text-slate-600">
+            <p className="mt-1 text-[15px] text-stone-600">
               {data.session_no >= state.session_count
                 ? t({
                     ko: "정말 수고했어요! 이제 마지막 설문이 있어요. 24시간 안에 해 주세요.",
@@ -346,7 +346,7 @@ export default function Session({
       {/* 초고 입력 */}
       {stage === "draft" && !celebrate && (
         <Card className="p-4">
-          <p className="text-sm font-semibold text-slate-600">
+          <p className="text-sm font-semibold text-stone-600">
             {t({ ko: "5~6문장을 써 주세요.", en: "Please write 5-6 sentences." })}
           </p>
           <textarea
@@ -355,10 +355,10 @@ export default function Session({
             rows={6}
             disabled={thinking}
             placeholder={t({ ko: "여기에 글을 써 주세요…", en: "Write your text here…" })}
-            className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-[15px] leading-relaxed focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 text-[15px] leading-relaxed focus:border-crimson-500 focus:outline-none focus:ring-2 focus:ring-crimson-200"
           />
           <div className="mt-2 flex items-center justify-between">
-            <span className="text-xs text-slate-400">{input.trim().length}{t({ ko: "자", en: " chars" })}</span>
+            <span className="text-xs text-stone-400">{input.trim().length}{t({ ko: "자", en: " chars" })}</span>
             <Button small disabled={thinking || !input.trim()} onClick={() => sendDraft()}>
               {t({ ko: "글 보내기 ✉️", en: "Send my writing ✉️" })}
             </Button>
@@ -369,7 +369,7 @@ export default function Session({
       {/* 검토 단계: 피드백 다 읽으면 다시 쓰기로 */}
       {stage === "chat" && !celebrate && !thinking && (
         <Card className="p-4">
-          <p className="rounded-xl bg-indigo-50 px-3.5 py-2.5 text-sm leading-relaxed text-indigo-800">
+          <p className="rounded-xl bg-crimson-50 px-3.5 py-2.5 text-sm leading-relaxed text-crimson-800">
             {both({
               ko: "잘 읽어 보세요. 다 읽었어요? 그러면 아래 [다시 쓰기]를 눌러 주세요.",
               en: "Read the feedback carefully. All done? Then press [Rewrite ✏️] below.",
@@ -391,7 +391,7 @@ export default function Session({
               ? t({ ko: "조금 짧아요 🤏", en: "A bit short 🤏" })
               : t({ ko: "조금 길어요 📏", en: "A bit long 📏" })}
           </p>
-          <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
+          <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
             {softWarn === "short"
               ? t({
                   ko: "5~6문장을 써 주세요. 지금 이대로 보내고 싶으면 [그대로 보내기]를 눌러 주세요.",

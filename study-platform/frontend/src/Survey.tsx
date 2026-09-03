@@ -41,12 +41,12 @@ export default function Survey({
   };
 
   const likertBlock = (item: any, idx: number) => (
-    <div key={item.id} className="border-b border-slate-100 pb-5 last:border-0 last:pb-0">
+    <div key={item.id} className="border-b border-stone-100 pb-5 last:border-0 last:pb-0">
       <p className="text-[15px] font-semibold leading-relaxed">
-        <span className="mr-1.5 text-indigo-500">{idx + 1}.</span>
+        <span className="mr-1.5 text-crimson-500">{idx + 1}.</span>
         {item.ko}
       </p>
-      <p className="mt-0.5 text-[13px] italic leading-relaxed text-slate-500">{item.en}</p>
+      <p className="mt-0.5 text-[13px] italic leading-relaxed text-stone-500">{item.en}</p>
       <div className="mt-2.5">
         <LikertRow
           value={(answers[item.id] as number) ?? null}
@@ -78,8 +78,8 @@ export default function Survey({
                 })}
           </div>
         )}
-        <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{t(sv.efficacy.heading)}</p>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-2 text-[15px] leading-relaxed text-stone-600">{t(sv.efficacy.heading)}</p>
+        <p className="mt-1 text-xs text-stone-400">
           {answeredCount} / {requiredIds.length}
         </p>
       </Card>
@@ -88,17 +88,17 @@ export default function Survey({
 
       {kind === "post" && (
         <Card className="space-y-5 p-5">
-          <p className="text-[15px] leading-relaxed text-slate-600">{t(sv.post_extra.heading)}</p>
+          <p className="text-[15px] leading-relaxed text-stone-600">{t(sv.post_extra.heading)}</p>
           {likertExtras.map((item, i) => likertBlock(item, items.length + i))}
           {openExtras.map((item) => (
             <div key={item.id}>
               <p className="text-[15px] font-semibold leading-relaxed">{item.ko}</p>
-              <p className="mt-0.5 text-[13px] italic leading-relaxed text-slate-500">{item.en}</p>
+              <p className="mt-0.5 text-[13px] italic leading-relaxed text-stone-500">{item.en}</p>
               <textarea
                 value={(answers[item.id] as string) ?? ""}
                 onChange={(e) => setAnswers((p) => ({ ...p, [item.id]: e.target.value }))}
                 rows={4}
-                className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-[15px] focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 text-[15px] focus:border-crimson-500 focus:outline-none focus:ring-2 focus:ring-crimson-200"
               />
             </div>
           ))}
@@ -111,7 +111,7 @@ export default function Survey({
           {busy ? t({ ko: "제출 중…", en: "Submitting…" }) : t({ ko: "제출하기", en: "Submit" })}
         </Button>
         {!ready && (
-          <p className="text-center text-xs text-slate-400">
+          <p className="text-center text-xs text-stone-400">
             {answeredCount === 0
               ? t({ ko: "모든 문항에 답해 주세요.", en: "Please answer all questions." })
               : t({

@@ -63,7 +63,7 @@ export default function Home({
         <h1 className="mt-3 text-xl font-bold">
           {t({ ko: "모든 활동이 끝났어요!", en: "All activities are complete!" })}
         </h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
+        <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
           {t({
             ko: "참여해 주셔서 정말 감사합니다. 사례 안내는 등록하신 전화번호로 보내 드릴게요.",
             en: "Thank you so much for participating. Information about the reward will be sent to your registered phone number.",
@@ -71,9 +71,9 @@ export default function Home({
         </p>
         <div className="mx-auto mt-6 max-w-xs space-y-2 text-left">
           {rows.map((r, i) => (
-            <div key={i} className="flex items-center gap-2 text-sm text-slate-500">
+            <div key={i} className="flex items-center gap-2 text-sm text-stone-500">
               <span className="text-emerald-500">✓</span> {r.label}
-              {r.sub && <span className="ml-auto text-xs text-slate-400">{r.sub}</span>}
+              {r.sub && <span className="ml-auto text-xs text-stone-400">{r.sub}</span>}
             </div>
           ))}
         </div>
@@ -86,7 +86,7 @@ export default function Home({
       <Card className="p-5">
         <div className="flex items-center justify-between">
           <h1 className="text-lg font-bold">{t({ ko: "나의 진행 상황", en: "My progress" })}</h1>
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-600">
+          <span className="rounded-full bg-crimson-50 px-3 py-1 text-xs font-bold text-crimson-600">
             {state.sessions_done} / {state.session_count}
             {t({ ko: "회 완료", en: " done" })}
           </span>
@@ -98,18 +98,18 @@ export default function Home({
               (r.state === "done"
                 ? "border-emerald-100 bg-emerald-50/60"
                 : r.state === "now"
-                ? "border-indigo-200 bg-indigo-50/60"
-                : "border-slate-100 bg-slate-50/60 opacity-70")
+                ? "border-crimson-200 bg-crimson-50/60"
+                : "border-stone-100 bg-stone-50/60 opacity-70")
             }>
               <span className="text-lg">{r.state === "done" ? "✅" : r.icon}</span>
               <div className="flex-1">
-                <p className={"text-[15px] font-semibold " + (r.state === "todo" ? "text-slate-400" : "")}>
+                <p className={"text-[15px] font-semibold " + (r.state === "todo" ? "text-stone-400" : "")}>
                   {r.label}
                 </p>
-                {r.sub && <p className="text-xs text-slate-400">{r.sub}</p>}
+                {r.sub && <p className="text-xs text-stone-400">{r.sub}</p>}
               </div>
               {r.state === "now" && (
-                <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                <span className="rounded-full bg-crimson-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
                   {t({ ko: "지금", en: "Now" })}
                 </span>
               )}
@@ -122,7 +122,7 @@ export default function Home({
 
       {(state.step === "session_ready" || state.step === "session") && (
         <Card className="p-5">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-stone-500">
             {t({ ko: "다음 주제", en: "Next topic" })}
           </p>
           <p className="mt-0.5 text-lg font-bold">
@@ -149,7 +149,7 @@ export default function Home({
               en: `Your next writing session opens on ${state.next_open_at.slice(0, 10)}.`,
             })}
           </p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-stone-500">
             {t({
               ko: "조금 쉬었다가 다시 만나요! 다음 주제: ",
               en: "See you soon! Next topic: ",
@@ -160,7 +160,7 @@ export default function Home({
       )}
 
       <p className="text-center">
-        <button onClick={onReset} className="text-xs text-slate-400 underline hover:text-slate-600">
+        <button onClick={onReset} className="text-xs text-stone-400 underline hover:text-stone-600">
           {t({ ko: "다른 전화번호로 시작하기", en: "Start with a different phone number" })}
         </button>
       </p>
