@@ -1,80 +1,240 @@
 {
-  "_note": "설문 문항. 효능감 11문항은 논문 3.4.3의 구인 정의(내용 생성 3, 문법 및 형식 4, 피드백 활용 자기조절 4)에 맞춘 초안이며 확정 전. 문항 텍스트는 이 파일만 수정하면 화면에 반영됨. id는 응답 데이터의 키이므로 문항을 바꿔도 id는 유지할 것.",
+  "_note": "설문 문항. 효능감 11문항은 '설문_전문가 검토_개정안_교수님 검토 완료본.docx' 부록의 확정본(AI 교차 검증 반영, 2026-09-03 이식). 전문가 검토에서 이해도 확인 예정. id는 응답 데이터의 키이므로 문항을 바꿔도 id는 유지할 것.",
   "likert": {
-    "scale": [1, 2, 3, 4, 5],
+    "scale": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
     "labels": [
-      { "ko": "전혀 그렇지 않다", "en": "Strongly disagree" },
-      { "ko": "그렇지 않다", "en": "Disagree" },
-      { "ko": "보통이다", "en": "Neutral" },
-      { "ko": "그렇다", "en": "Agree" },
-      { "ko": "매우 그렇다", "en": "Strongly agree" }
+      {
+        "ko": "전혀 그렇지 않다",
+        "en": "Strongly disagree"
+      },
+      {
+        "ko": "그렇지 않다",
+        "en": "Disagree"
+      },
+      {
+        "ko": "보통이다",
+        "en": "Neutral"
+      },
+      {
+        "ko": "그렇다",
+        "en": "Agree"
+      },
+      {
+        "ko": "매우 그렇다",
+        "en": "Strongly agree"
+      }
     ]
   },
   "background": {
-    "heading": { "ko": "먼저, 몇 가지를 알려 주세요.", "en": "First, please tell us a few things about you." },
+    "heading": {
+      "ko": "먼저, 몇 가지를 알려 주세요.",
+      "en": "First, please tell us a few things about you."
+    },
     "questions": [
       {
         "id": "native_korean",
         "type": "choice",
-        "text": { "ko": "한국어가 모국어입니까?", "en": "Is Korean your first language?" },
+        "text": {
+          "ko": "한국어가 모국어입니까?",
+          "en": "Is Korean your first language?"
+        },
         "options": [
-          { "value": "no", "ko": "아니요", "en": "No" },
-          { "value": "yes", "ko": "예", "en": "Yes" }
+          {
+            "value": "no",
+            "ko": "아니요",
+            "en": "No"
+          },
+          {
+            "value": "yes",
+            "ko": "예",
+            "en": "Yes"
+          }
         ]
       },
       {
         "id": "first_language",
         "type": "text",
-        "text": { "ko": "모국어가 무엇입니까?", "en": "What is your first language?" },
-        "placeholder": { "ko": "예: 중국어, 베트남어, 영어 …", "en": "e.g., Chinese, Vietnamese, English …" }
+        "text": {
+          "ko": "모국어가 무엇입니까?",
+          "en": "What is your first language?"
+        },
+        "placeholder": {
+          "ko": "예: 중국어, 베트남어, 영어 …",
+          "en": "e.g., Chinese, Vietnamese, English …"
+        }
       },
       {
         "id": "learn_period",
         "type": "choice",
-        "text": { "ko": "한국어를 얼마나 배웠습니까?", "en": "How long have you studied Korean?" },
+        "text": {
+          "ko": "한국어를 얼마나 배웠습니까?",
+          "en": "How long have you studied Korean?"
+        },
         "options": [
-          { "value": "lt6m", "ko": "6개월보다 적게", "en": "Less than 6 months" },
-          { "value": "6m-1y", "ko": "6개월 ~ 1년", "en": "6 months to 1 year" },
-          { "value": "1y-2y", "ko": "1년 ~ 2년", "en": "1 to 2 years" },
-          { "value": "gt2y", "ko": "2년보다 많이", "en": "More than 2 years" }
+          {
+            "value": "lt6m",
+            "ko": "6개월보다 적게",
+            "en": "Less than 6 months"
+          },
+          {
+            "value": "6m-1y",
+            "ko": "6개월 ~ 1년",
+            "en": "6 months to 1 year"
+          },
+          {
+            "value": "1y-2y",
+            "ko": "1년 ~ 2년",
+            "en": "1 to 2 years"
+          },
+          {
+            "value": "gt2y",
+            "ko": "2년보다 많이",
+            "en": "More than 2 years"
+          }
         ]
       },
       {
         "id": "topik",
         "type": "choice",
-        "text": { "ko": "TOPIK 급수가 있습니까?", "en": "What is your TOPIK level?" },
+        "text": {
+          "ko": "TOPIK 급수가 있습니까?",
+          "en": "What is your TOPIK level?"
+        },
         "options": [
-          { "value": "1", "ko": "1급", "en": "Level 1" },
-          { "value": "2", "ko": "2급", "en": "Level 2" },
-          { "value": "3+", "ko": "3급 이상", "en": "Level 3 or above" },
-          { "value": "none", "ko": "시험을 본 적 없음", "en": "I have not taken the test" }
+          {
+            "value": "1",
+            "ko": "1급",
+            "en": "Level 1"
+          },
+          {
+            "value": "2",
+            "ko": "2급",
+            "en": "Level 2"
+          },
+          {
+            "value": "3+",
+            "ko": "3급 이상",
+            "en": "Level 3 or above"
+          },
+          {
+            "value": "none",
+            "ko": "시험을 본 적 없음",
+            "en": "I have not taken the test"
+          }
         ]
       }
     ]
   },
   "efficacy": {
-    "heading": { "ko": "쓰기에 대한 생각을 묻는 질문입니다. 지금 나와 얼마나 같은지 골라 주세요.", "en": "These questions are about your thoughts on writing. Choose how much each sentence is like you now." },
+    "heading": {
+      "ko": "쓰기에 대한 생각을 묻는 질문입니다. 지금 나와 얼마나 같은지 골라 주세요.",
+      "en": "These questions are about your thoughts on writing. Choose how much each sentence is like you now."
+    },
     "items": [
-      { "id": "e01", "construct": "ideation", "ko": "나는 내 생각을 한국어 문장으로 쓸 수 있다.", "en": "I can write my thoughts in Korean sentences." },
-      { "id": "e02", "construct": "ideation", "ko": "나는 내가 하고 싶은 말을 한국어로 쓸 수 있다.", "en": "I can write what I want to say in Korean." },
-      { "id": "e03", "construct": "ideation", "ko": "나는 나와 내 생활에 대해 한국어로 쓸 수 있다.", "en": "I can write about myself and my daily life in Korean." },
-      { "id": "e04", "construct": "conventions", "ko": "나는 문장을 쓸 때 조사(은/는, 이/가, 을/를)를 맞게 쓸 수 있다.", "en": "I can use particles (eun/neun, i/ga, eul/reul) correctly when I write." },
-      { "id": "e05", "construct": "conventions", "ko": "나는 문장을 쓸 때 문장의 끝(-아요/-어요, -습니다)을 맞게 쓸 수 있다.", "en": "I can write sentence endings (-ayo/-eoyo, -seumnida) correctly." },
-      { "id": "e06", "construct": "conventions", "ko": "나는 과거와 현재의 시제를 맞게 쓸 수 있다.", "en": "I can use past and present tense correctly." },
-      { "id": "e07", "construct": "conventions", "ko": "나는 한국어 단어의 철자를 맞게 쓸 수 있다.", "en": "I can spell Korean words correctly." },
-      { "id": "e08", "construct": "self_regulation", "ko": "나는 내 글에 대한 피드백을 읽고 이해할 수 있다.", "en": "I can read and understand feedback on my writing." },
-      { "id": "e09", "construct": "self_regulation", "ko": "나는 고칠 곳을 보고 내 문장을 다시 쓸 수 있다.", "en": "I can rewrite my sentences using the feedback." },
-      { "id": "e10", "construct": "self_regulation", "ko": "나는 내 문장에서 틀린 곳을 스스로 찾을 수 있다.", "en": "I can find mistakes in my sentences by myself." },
-      { "id": "e11", "construct": "self_regulation", "ko": "나는 다음에 글을 쓸 때 배운 것을 사용할 수 있다.", "en": "I can use what I learned the next time I write." }
+      {
+        "id": "e01",
+        "construct": "ideation",
+        "ko": "나는 내 생각을 한국어 문장으로 쓸 수 있다.",
+        "en": "I can write my ideas in Korean sentences."
+      },
+      {
+        "id": "e02",
+        "construct": "ideation",
+        "ko": "나는 오늘 한 일을 한국어로 쓸 수 있다.",
+        "en": "I can write about what I did today in Korean."
+      },
+      {
+        "id": "e03",
+        "construct": "ideation",
+        "ko": "나는 한국어로 짧은 글(5~6문장)을 쓸 수 있다.",
+        "en": "I can write a short text (5–6 sentences) in Korean."
+      },
+      {
+        "id": "e04",
+        "construct": "conventions",
+        "ko": "나는 문장을 쓸 때 조사를 맞게 쓸 수 있다.",
+        "en": "I can use particles correctly when I write sentences."
+      },
+      {
+        "id": "e05",
+        "construct": "conventions",
+        "ko": "나는 문장을 쓸 때 종결어미를 맞게 쓸 수 있다.",
+        "en": "I can use sentence-ending forms correctly."
+      },
+      {
+        "id": "e06",
+        "construct": "conventions",
+        "ko": "나는 문장을 쓸 때 시제를 알맞게 쓸 수 있다.",
+        "en": "I can use tense correctly when I write sentences."
+      },
+      {
+        "id": "e07",
+        "construct": "conventions",
+        "ko": "나는 한국어 단어의 철자를 맞게 쓸 수 있다.",
+        "en": "I can spell Korean words correctly."
+      },
+      {
+        "id": "e08",
+        "construct": "self_regulation",
+        "ko": "누가 내 문장에서 고칠 곳을 알려 주면, 나는 무엇이 틀렸는지 알 수 있다.",
+        "en": "When someone shows me what to fix in my sentence, I can understand what was wrong."
+      },
+      {
+        "id": "e09",
+        "construct": "self_regulation",
+        "ko": "나는 고칠 곳을 보고 내 문장을 다시 쓸 수 있다.",
+        "en": "I can rewrite my sentence based on what needs to be fixed."
+      },
+      {
+        "id": "e10",
+        "construct": "self_regulation",
+        "ko": "나는 배운 것을 사용해서 다음 문장을 더 잘 쓸 수 있다.",
+        "en": "I can use what I learned to write my next sentence better."
+      },
+      {
+        "id": "e11",
+        "construct": "self_regulation",
+        "ko": "나는 문장을 쓴 후에 내 문장을 다시 읽고 확인할 수 있다.",
+        "en": "I can read my sentence again and check it after writing."
+      }
     ]
   },
   "post_extra": {
-    "heading": { "ko": "챗봇을 사용한 경험을 묻는 질문입니다.", "en": "These questions are about your experience with the chatbot." },
+    "heading": {
+      "ko": "챗봇을 사용한 경험을 묻는 질문입니다.",
+      "en": "These questions are about your experience with the chatbot."
+    },
     "items": [
-      { "id": "s01", "type": "likert", "ko": "챗봇의 피드백은 이해하기 쉬웠다.", "en": "The chatbot's feedback was easy to understand." },
-      { "id": "s02", "type": "likert", "ko": "챗봇의 피드백은 내 글을 고치는 데 도움이 되었다.", "en": "The chatbot's feedback helped me revise my writing." },
-      { "id": "s03", "type": "likert", "ko": "나는 다음에도 이 챗봇을 사용하고 싶다.", "en": "I would like to use this chatbot again." },
-      { "id": "s04", "type": "open", "ko": "챗봇을 사용하면서 좋았던 점이나 어려웠던 점을 자유롭게 써 주세요. (한국어나 영어, 모국어 모두 좋습니다.)", "en": "Please tell us freely what was good or difficult about using the chatbot. (You may write in Korean, English, or your first language.)" }
+      {
+        "id": "s01",
+        "type": "likert",
+        "ko": "챗봇의 피드백은 이해하기 쉬웠다.",
+        "en": "The chatbot's feedback was easy to understand."
+      },
+      {
+        "id": "s02",
+        "type": "likert",
+        "ko": "챗봇의 피드백은 내 글을 고치는 데 도움이 되었다.",
+        "en": "The chatbot's feedback helped me revise my writing."
+      },
+      {
+        "id": "s03",
+        "type": "likert",
+        "ko": "나는 다음에도 이 챗봇을 사용하고 싶다.",
+        "en": "I would like to use this chatbot again."
+      },
+      {
+        "id": "s04",
+        "type": "open",
+        "ko": "챗봇을 사용하면서 좋았던 점이나 어려웠던 점을 자유롭게 써 주세요. (한국어나 영어, 모국어 모두 좋습니다.)",
+        "en": "Please tell us freely what was good or difficult about using the chatbot. (You may write in Korean, English, or your first language.)"
+      }
     ]
   }
 }
