@@ -21,7 +21,7 @@ _db_path: Path | None = None
 _backup_dir: Path | None = None
 
 DEFAULT_SETTINGS = {
-    "min_gap_days": "3",          # 쓰기 활동 간 최소 간격(달력일). 0이면 제한 없음
+    "min_gap_days": "2",          # 쓰기 활동 간 최소 간격(달력일). 0이면 제한 없음
     "post_deadline_hours": "24",  # 사후 설문 권장 마감(시간). 소프트 마감
     "recruitment_open": "1",      # 0이면 신규 등록 차단
     "draft_min_chars": "30",      # 초고 소프트 검증 하한(글자 수)
