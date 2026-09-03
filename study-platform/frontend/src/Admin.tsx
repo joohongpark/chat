@@ -22,6 +22,8 @@ export default function Admin() {
   const [err, setErr] = useState("");
   const [data, setData] = useState<any>(null);
   const [content, setContent] = useState<any>(null);
+  const [experts, setExperts] = useState<any[]>([]);
+  const [expertDetail, setExpertDetail] = useState<any>(null);
   const [detail, setDetail] = useState<any>(null);
   const [detailTab, setDetailTab] = useState<string>("");
   const [settings, setSettings] = useState<any>(null);
@@ -35,6 +37,8 @@ export default function Admin() {
       const r = await api("/api/admin/overview", {}, true);
       setData(r);
       setSettings(r.settings);
+      const ex = await api("/api/admin/experts", {}, true);
+      setExperts(ex.responses);
     } catch (e: any) {
       if (e.status === 401) {
         sessionStorage.removeItem("sp_admin_token");
@@ -234,6 +238,14 @@ export default function Admin() {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
             />
           </label>
+          <label className="text-sm">
+            <span className="text-slate-500">전문가 설문 접속 코드 (비우면 코드 없이 접속)</span>
+            <input
+              value={settings?.expert_code ?? ""}
+              onChange={(e) => setSettings({ ...settings, expert_code: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+            />
+          </label>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm">
@@ -311,6 +323,97 @@ export default function Admin() {
           </tbody>
         </table>
       </Card>
+
+      {/* 전문가 검토 응답 */}
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold">🖋️ 전문가 검토 ({experts.length}명 응답)</h2>
+          <div className="flex gap-2">
+            <Button small variant="secondary" onClick={() => download("/api/admin/export/experts", "experts.csv")}>전문가 CSV</Button>
+          </div>
+        </div>
+        <p className="mt-1 text-xs text-slate-400">
+          설문 주소: <span className="font-mono">/expert</span>
+          {settings?.expert_code ? <> · 접속 코드: <span className="font-mono font-semibold">{settings.expert_code}</span></> : " · 접속 코드 없음"}
+        </p>
+        {experts.length === 0 ? (
+          <p className="mt-4 text-center text-sm text-slate-400">아직 응답이 없습니다.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+                  <th className="p-2.5">응답</th>
+                  <th className="p-2.5">제출 일시</th>
+                  <th className="p-2.5">교육 경력</th>
+                  <th className="p-2.5">쓰기 경험</th>
+                  <th className="p-2.5">지도 수준</th>
+                  <th className="p-2.5">AI 사용</th>
+                  <th className="p-2.5"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {experts.map((r, i) => (
+                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="p-2.5 font-semibold">{String.fromCharCode(65 + i)}</td>
+                    <td className="p-2.5 text-slate-500">{r.submitted_at}</td>
+                    <td className="p-2.5">{r.answers.career}</td>
+                    <td className="p-2.5">{r.answers.writing_period}</td>
+                    <td className="p-2.5">{r.answers.level}</td>
+                    <td className="p-2.5">{r.answers.ai_exp}{r.answers.ai_tools ? ` (${r.answers.ai_tools})` : ""}</td>
+                    <td className="p-2.5">
+                      <button onClick={() => setExpertDetail(r)} className="text-xs font-semibold text-indigo-600 hover:underline">상세</button>
+                      <button onClick={async () => {
+                        if (!window.confirm("이 전문가 응답을 삭제합니다 (테스트 응답 정리용).\n삭제 전 자동 백업이 만들어집니다. 계속할까요?")) return;
+                        try { await api(`/api/admin/experts/${r.id}`, { method: "DELETE" }, true); await load(); }
+                        catch (e: any) { setErr(e.message); }
+                      }} className="ml-2 text-xs font-semibold text-rose-500 hover:underline">삭제</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* 전문가 응답 상세 */}
+      {expertDetail && (
+        <Modal onClose={() => setExpertDetail(null)}>
+          <div className="max-h-[75vh] overflow-y-auto">
+            <p className="text-lg font-bold">전문가 응답 상세</p>
+            <p className="mt-1 text-xs text-slate-400">제출: {expertDetail.submitted_at}</p>
+            <p className="mt-2 text-sm text-slate-600">
+              경력 {expertDetail.answers.career} · 쓰기 경험 {expertDetail.answers.writing_period} · 지도 {expertDetail.answers.level} · 현재 활동 {expertDetail.answers.active} · AI {expertDetail.answers.ai_exp}
+            </p>
+            {[1, 2, 3, 4, 5, 6].map((no) => (
+              <div key={no} className="mt-3 rounded-lg bg-slate-50 p-3 text-xs">
+                <p className="font-bold">사례 {no}</p>
+                <p className="mt-1">문법: {[1, 2, 3, 4, 5, 6, 7].map((k) => expertDetail.answers[`c${no}_ga${k}`] ?? "―").join(" · ")}</p>
+                <p>이해: {[1, 2, 3, 4, 5].map((k) => expertDetail.answers[`c${no}_uc${k}`] ?? "―").join(" · ")}</p>
+                {expertDetail.answers[`c${no}_ga_open`] && (
+                  <p className="mt-1 whitespace-pre-wrap text-slate-600">✎ {expertDetail.answers[`c${no}_ga_open`]}</p>
+                )}
+              </div>
+            ))}
+            <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs">
+              <p className="font-bold">교육적 활용 가능성</p>
+              <p className="mt-1">{[1, 2, 3, 4, 5, 6].map((k) => expertDetail.answers[`ea${k}`] ?? "―").join(" · ")}</p>
+            </div>
+            {["open1", "open2", "open3", "app_hard", "app_reason"].map((k) =>
+              expertDetail.answers[k] ? (
+                <div key={k} className="mt-3">
+                  <p className="text-xs font-bold text-slate-500">{
+                    { open1: "서술형 1 (유용한 점)", open2: "서술형 2 (한계·개선점)", open3: "서술형 3 (병행 활용 유의점)",
+                      app_hard: "부록: 어려운 문항 번호", app_reason: "부록: 이유·제안" }[k]
+                  }</p>
+                  <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs">{expertDetail.answers[k]}</p>
+                </div>
+              ) : null
+            )}
+          </div>
+        </Modal>
+      )}
 
       {/* 위험 구역: 실수 방지를 위해 기본 접힘, 펼쳐야 버튼이 보임 */}
       <details className="rounded-2xl border border-slate-200 bg-white">

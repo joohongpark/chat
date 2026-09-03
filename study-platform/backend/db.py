@@ -27,6 +27,7 @@ DEFAULT_SETTINGS = {
     "draft_min_chars": "30",      # 초고 소프트 검증 하한(글자 수)
     "draft_max_chars": "800",     # 초고 소프트 검증 상한(글자 수)
     "model_name": "gemma-4-31b-it",
+    "expert_code": "2026",        # 전문가 설문 접속 코드. 빈 문자열이면 코드 없이 접속 가능
 }
 
 
@@ -103,6 +104,12 @@ def init_db(db_path: str | Path, backup_dir: str | Path) -> None:
             CREATE TABLE IF NOT EXISTS settings (
                 key             TEXT PRIMARY KEY,
                 value           TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS expert_responses (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                answers         TEXT NOT NULL,
+                submitted_at    REAL NOT NULL
             );
         """)
         for ddl in (
@@ -403,6 +410,35 @@ def list_all_messages() -> list[dict]:
             "ORDER BY p.created_at ASC, s.session_no ASC, m.id ASC"
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# 전문가 검토 응답 (익명: 응답 내용과 제출 시각만 저장)
+# ---------------------------------------------------------------------------
+
+def save_expert_response(answers: dict) -> int:
+    with _lock:
+        cur = _db().execute(
+            "INSERT INTO expert_responses (answers, submitted_at) VALUES (?, ?)",
+            (json.dumps(answers, ensure_ascii=False), time.time()),
+        )
+        _db().commit()
+    return cur.lastrowid
+
+
+def list_expert_responses() -> list[dict]:
+    with _lock:
+        rows = _db().execute(
+            "SELECT * FROM expert_responses ORDER BY submitted_at ASC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_expert_response(rid: int) -> bool:
+    with _lock:
+        cur = _db().execute("DELETE FROM expert_responses WHERE id = ?", (rid,))
+        _db().commit()
+    return cur.rowcount > 0
 
 
 # ---------------------------------------------------------------------------

@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Lang, LangContext, api, Content } from "./lib";
 import Participant from "./Participant";
 import Admin from "./Admin";
+import Expert from "./Expert";
 import { Spinner } from "./ui";
 
 export default function App() {
   const isAdmin = window.location.pathname.startsWith("/admin");
+  const isExpert = window.location.pathname.startsWith("/expert");
   const [lang, setLangState] = useState<Lang>(
     () => (localStorage.getItem("sp_lang") as Lang) || "ko"
   );
@@ -18,13 +20,14 @@ export default function App() {
   const [err, setErr] = useState(false);
 
   useEffect(() => {
-    if (isAdmin) return;
+    if (isAdmin || isExpert) return;
     api("/api/content")
       .then(setContent)
       .catch(() => setErr(true));
-  }, [isAdmin]);
+  }, [isAdmin, isExpert]);
 
   if (isAdmin) return <Admin />;
+  if (isExpert) return <Expert />;
 
   return (
     <LangContext.Provider value={{ lang, setLang }}>

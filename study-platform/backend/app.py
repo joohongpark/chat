@@ -79,6 +79,7 @@ def _load_content(name: str) -> dict:
 CONSENT = _load_content("consent.json")
 SURVEY = _load_content("survey.json")
 TOPICS = _load_content("topics.json")["topics"]
+EXPERT = _load_content("expert.json")
 
 app = FastAPI()
 
@@ -134,6 +135,7 @@ def settings_dict() -> dict:
         "draft_min_chars": int(s.get("draft_min_chars", "30")),
         "draft_max_chars": int(s.get("draft_max_chars", "800")),
         "model_name": s.get("model_name", "gemini-2.5-flash"),
+        "expert_code": s.get("expert_code", ""),
     }
 
 
@@ -517,6 +519,57 @@ async def session_revision(sid: str, req: TextRequest, authorization: Optional[s
 
 
 # ---------------------------------------------------------------------------
+# 전문가 검토 (익명: 접속 코드 검증 후 응답과 제출 시각만 저장)
+# ---------------------------------------------------------------------------
+
+class ExpertVerifyRequest(BaseModel):
+    code: str = ""
+
+
+class ExpertSubmitRequest(BaseModel):
+    code: str = ""
+    answers: dict
+
+
+def _check_expert_code(code: str) -> None:
+    expected = settings_dict()["expert_code"]
+    if expected and not secrets.compare_digest(code.strip(), expected):
+        raise HTTPException(status_code=401, detail="접속 코드가 올바르지 않습니다.")
+
+
+@app.get("/api/expert/content")
+async def expert_content():
+    return {"content": EXPERT, "need_code": bool(settings_dict()["expert_code"])}
+
+
+@app.post("/api/expert/verify")
+async def expert_verify(req: ExpertVerifyRequest):
+    _check_expert_code(req.code)
+    return {"ok": True}
+
+
+@app.post("/api/expert/submit")
+async def expert_submit(req: ExpertSubmitRequest):
+    _check_expert_code(req.code)
+    a = req.answers
+    if a.get("consent") is not True:
+        raise HTTPException(status_code=422, detail="설문 참여 동의가 필요합니다.")
+    if a.get("writing_exp") == "없음":
+        raise HTTPException(status_code=422, detail="쓰기 수업 경험이 있는 분만 참여하실 수 있습니다.")
+    required = ["career", "writing_exp", "writing_period", "level", "active", "ai_exp"]
+    for no in range(1, 7):
+        required += [f"c{no}_{it['id']}" for it in EXPERT["ga_items"]]
+        required += [f"c{no}_{it['id']}" for it in EXPERT["uc_items"]]
+    required += [it["id"] for it in EXPERT["ea_items"]]
+    required += [o["id"] for o in EXPERT["open_items"]]
+    missing = [k for k in required if not a.get(k)]
+    if missing:
+        raise HTTPException(status_code=422, detail=f"응답하지 않은 문항이 {len(missing)}개 있습니다.")
+    rid = db.save_expert_response(a)
+    return {"ok": True, "id": rid}
+
+
+# ---------------------------------------------------------------------------
 # 관리자 API
 # ---------------------------------------------------------------------------
 
@@ -664,7 +717,7 @@ async def admin_settings(req: SettingsRequest, authorization: Optional[str] = He
             db.set_setting(k, str(int(v)))
         elif k == "recruitment_open":
             db.set_setting(k, "1" if v else "0")
-        elif k == "model_name":
+        elif k in ("model_name", "expert_code"):
             db.set_setting(k, str(v).strip())
         else:
             raise HTTPException(status_code=422, detail=f"알 수 없는 설정: {k}")
@@ -731,6 +784,46 @@ async def export_messages(authorization: Optional[str] = Header(default=None)):
         rows.append([m["phone"], m["session_no"], m["topic_id"], m["role"], m["kind"],
                      text, kst_iso(m["created_at"])])
     return _csv_response(rows, "messages.csv")
+
+
+@app.get("/api/admin/experts")
+async def admin_experts(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    return {"responses": [
+        {"id": r["id"], "submitted_at": kst_iso(r["submitted_at"]),
+         "answers": json.loads(r["answers"])}
+        for r in db.list_expert_responses()
+    ]}
+
+
+@app.delete("/api/admin/experts/{rid}")
+async def admin_delete_expert(rid: int, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    db.backup("before_delete")
+    if not db.delete_expert_response(rid):
+        raise HTTPException(status_code=404, detail="응답을 찾을 수 없습니다.")
+    return {"ok": True}
+
+
+@app.get("/api/admin/export/experts")
+async def export_experts(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    bg_keys = [q["id"] for q in EXPERT["background"]]
+    rating_keys = []
+    for no in range(1, 7):
+        rating_keys += [f"c{no}_{it['id']}" for it in EXPERT["ga_items"]]
+        rating_keys += [f"c{no}_ga_open"]
+        rating_keys += [f"c{no}_{it['id']}" for it in EXPERT["uc_items"]]
+    rating_keys += [it["id"] for it in EXPERT["ea_items"]]
+    open_keys = [o["id"] for o in EXPERT["open_items"]] + ["app_hard", "app_reason"]
+    rows = [["응답", "제출 일시", *bg_keys, *rating_keys, *open_keys]]
+    for i, r in enumerate(db.list_expert_responses(), 1):
+        a = json.loads(r["answers"])
+        rows.append([i, kst_iso(r["submitted_at"]),
+                     *[a.get(k, "") for k in bg_keys],
+                     *[a.get(k, "") for k in rating_keys],
+                     *[a.get(k, "") for k in open_keys]])
+    return _csv_response(rows, "experts.csv")
 
 
 @app.post("/api/admin/backup")
