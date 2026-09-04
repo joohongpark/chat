@@ -872,8 +872,8 @@ async def on_startup():
 
 DIST = BASE.parent / "frontend" / "dist"
 if DIST.exists():
-    app.mount("/assets", StaticFiles(directory=str(DIST / "assets")), name="assets")
-
+    # 정적 파일은 아래 캐치올이 전부 서빙한다 (/app/, /expert/ 포함).
+    # 주의: 빌드 산출물은 /app/ 아래로 나온다 — 리버스 프록시가 /assets를 가로채는 문제 회피.
     @app.get("/{path:path}")
     async def spa(path: str):
         candidate = DIST / path
