@@ -118,6 +118,7 @@ def init_db(db_path: str | Path, backup_dir: str | Path) -> None:
             "ALTER TABLE participants ADD COLUMN unlock_next INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE sessions ADD COLUMN chunks TEXT",
             "ALTER TABLE sessions ADD COLUMN next_chunk INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE messages ADD COLUMN provider TEXT",  # 피드백 생성 인프라(openrouter/google) 기록
         ):
             try:
                 _conn.execute(ddl)
@@ -385,12 +386,13 @@ def advance_chunk(sid: str) -> None:
 
 def append_message(sid: str, role: str, kind: str, text: str,
                    learner_text: Optional[str] = None,
-                   rag_examples: Optional[str] = None) -> None:
+                   rag_examples: Optional[str] = None,
+                   provider: Optional[str] = None) -> None:
     with _lock:
         _db().execute(
-            "INSERT INTO messages (session_id, role, kind, learner_text, rag_examples, text, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (sid, role, kind, learner_text, rag_examples or "", text, time.time()),
+            "INSERT INTO messages (session_id, role, kind, learner_text, rag_examples, text, created_at, provider) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (sid, role, kind, learner_text, rag_examples or "", text, time.time(), provider),
         )
         _db().commit()
 

@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 
+import httpx
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -56,7 +57,13 @@ if not ADMIN_PASSWORD:
 
 admin_tokens: set[str] = set()
 
-# --- Gemini ---
+# --- OpenRouter (기본 경로): 같은 gemma-4-31b-it를 유료 인프라에서 호출 ---
+# Google 무료 티어의 만성 500/504 장애(2026-09-12~13 참여자 이탈 2건) 대응.
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
+if not OPENROUTER_API_KEY:
+    print("WARNING: OPENROUTER_API_KEY not set. Google API만 사용합니다.")
+
+# --- Gemini (폴백 경로) ---
 api_key = os.environ.get("GEMINI_API_KEY")
 if not api_key:
     print("WARNING: GEMINI_API_KEY not set. 피드백 요청이 실패합니다.")
@@ -271,9 +278,35 @@ def split_sentences(text: str) -> list[str]:
     return chunks
 
 
+def _call_openrouter(msgs: list[dict], use_system: bool, model_name: str, timeout: float) -> str:
+    """OpenRouter로 동일 모델(google/<model_name>) 호출. bf16 공급자만 허용.
+    (fp4/fp8 양자화 공급자는 3장 분석에 쓰인 Google 호스팅 bf16과 출력이 달라질 수 있어 제외)"""
+    body = {
+        "model": f"google/{model_name}",
+        "messages": ([{"role": "system", "content": system_instruction}] if use_system else [])
+        + [{"role": "assistant" if m["role"] == "model" else "user", "content": m["text"]} for m in msgs],
+        "temperature": decoding["temperature"],
+        "top_p": decoding["top_p"],
+        "max_tokens": decoding["max_tokens"],
+        "provider": {"quantizations": ["bf16"]},
+    }
+    r = httpx.post("https://openrouter.ai/api/v1/chat/completions",
+                   headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
+                   json=body, timeout=timeout)
+    r.raise_for_status()
+    data = r.json()
+    if "error" in data:  # OpenRouter는 일부 오류를 200 본문으로 반환
+        raise ValueError(str(data["error"])[:200])
+    text = (data["choices"][0]["message"]["content"] or "").strip()
+    if not text:
+        raise ValueError("빈 응답")
+    print(f"[FEEDBACK] openrouter 경유 provider={data.get('provider')}")
+    return text
+
+
 def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
-    if not client:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY가 설정되지 않았습니다.")
+    if not client and not OPENROUTER_API_KEY:
+        raise HTTPException(status_code=500, detail="피드백 API 키가 설정되지 않았습니다.")
 
     rag_examples = get_rag_examples(learner_text)
     user_message = (
@@ -286,11 +319,8 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
     # 이전 대화 이력: 챗봇에 실제로 오간 턴(chunk/feedback)만, 최근 MAX_TURNS_CONTEXT 턴
     turns = [m for m in db.get_messages(session_id) if m["kind"] in ("chunk", "feedback")]
     history = turns[-MAX_TURNS_CONTEXT:]
-    contents = [
-        types.Content(role=t["role"], parts=[types.Part(text=t["text"])])
-        for t in history
-    ]
-    contents.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
+    msgs = [{"role": t["role"], "text": t["text"]} for t in history]
+    msgs.append({"role": "user", "text": user_message})
 
     s = settings_dict()
     model_name = s["model_name"]
@@ -299,38 +329,56 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
     # Gemma 계열은 system instruction 미지원: 같은 시스템 프롬프트를
     # 대화의 첫 user 메시지 앞에 접어 넣어 전달한다 (내용 불변, 전달 방식만 다름)
     use_system = not model_name.lower().startswith("gemma")
-    if not use_system and contents:
-        first = contents[0]
-        contents[0] = types.Content(
-            role=first.role,
-            parts=[types.Part(text=system_instruction + "\n\n" + first.parts[0].text)],
-        )
+    if not use_system and msgs:
+        msgs[0] = {"role": msgs[0]["role"], "text": system_instruction + "\n\n" + msgs[0]["text"]}
 
-    # 1회 시도 + per-request 타임아웃. 재시도·대기 안내·포기 판단은 프런트가 담당한다
-    # (서버가 재시도를 붙잡고 있으면 참여자에게 중간 안내를 줄 수 없음).
-    try:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction if use_system else None,
-                temperature=decoding["temperature"],
-                top_p=decoding["top_p"],
-                max_output_tokens=decoding["max_tokens"],
-                http_options=types.HttpOptions(timeout=s["feedback_timeout_secs"] * 1000),
-            ),
-        )
-        feedback = response.text
-        if not feedback:
-            raise ValueError("빈 응답")
-    except Exception as e:
-        print(f"[FEEDBACK ERROR] {e}")
+    # 백엔드당 1회 시도, 전체 예산 = feedback_timeout_secs (프런트 fetch 35초보다 짧게 유지).
+    # OpenRouter(기본) 실패 시 남은 예산 안에서 Google API로 폴백.
+    # 재시도·대기 안내·포기 판단은 프런트가 담당한다.
+    total = s["feedback_timeout_secs"]
+    t0 = time.monotonic()
+    feedback: Optional[str] = None
+    provider: Optional[str] = None
+
+    if OPENROUTER_API_KEY:
+        try:
+            feedback = _call_openrouter(msgs, use_system, model_name, timeout=max(5.0, total * 0.65))
+            provider = "openrouter"
+        except Exception as e:
+            print(f"[FEEDBACK ERROR] openrouter: {e}")
+
+    if feedback is None and client:
+        remaining = total - (time.monotonic() - t0)
+        if remaining >= 3:
+            try:
+                contents = [types.Content(role=m["role"], parts=[types.Part(text=m["text"])])
+                            for m in msgs]
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction if use_system else None,
+                        temperature=decoding["temperature"],
+                        top_p=decoding["top_p"],
+                        max_output_tokens=decoding["max_tokens"],
+                        http_options=types.HttpOptions(timeout=int(remaining * 1000)),
+                    ),
+                )
+                feedback = response.text
+                if not feedback:
+                    raise ValueError("빈 응답")
+                provider = "google"
+                print("[FEEDBACK] google 폴백 사용")
+            except Exception as e:
+                print(f"[FEEDBACK ERROR] google: {e}")
+
+    if feedback is None:
         raise HTTPException(status_code=503,
                             detail={"message": "피드백 생성이 지연되고 있습니다.", "retryable": True})
 
     db.append_message(session_id, role="user", kind="chunk", text=user_message,
                       learner_text=learner_text, rag_examples=rag_examples)
-    db.append_message(session_id, role="model", kind="feedback", text=feedback)
+    db.append_message(session_id, role="model", kind="feedback", text=feedback, provider=provider)
     return feedback
 
 
