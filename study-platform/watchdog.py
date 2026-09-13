@@ -205,6 +205,17 @@ def check_db(state: dict, first_run: bool) -> None:
             if notify("🎉 완주", "\n".join(lines) + f" (완주 {len(posts)}명) — 상품권 지급 대상", 4, ["tada"]):
                 state["last_post_ts"] = max(s["submitted_at"] for s in new_post)
 
+    # --- 전문가 설문 제출 (익명: 건수와 시각만) ---
+    experts = [dict(r) for r in conn.execute(
+        "SELECT id, submitted_at FROM expert_responses ORDER BY submitted_at ASC")]
+    if first_run or "last_expert_ts" not in state:
+        state["last_expert_ts"] = max([e["submitted_at"] for e in experts], default=0.0)
+    else:
+        new_e = [e for e in experts if e["submitted_at"] > state["last_expert_ts"]]
+        if new_e:
+            if notify("🧑‍🏫 전문가 설문 제출", f"새 응답 {len(new_e)}건 (누적 {len(experts)}건)", 4, ["mortar_board"]):
+                state["last_expert_ts"] = max(e["submitted_at"] for e in new_e)
+
     # --- 지연자 ---
     post_pids = {s["participant_id"] for s in posts}
     delays: list[tuple[str, str]] = []  # (dedup key, 설명)
