@@ -37,24 +37,40 @@ export function setToken(t: string | null) {
   else localStorage.removeItem("sp_token");
 }
 
-export async function api(path: string, options: RequestInit = {}, admin = false): Promise<any> {
+export async function api(
+  path: string,
+  options: RequestInit & { timeoutMs?: number } = {},
+  admin = false,
+): Promise<any> {
+  const { timeoutMs, ...rest } = options;
   const token = admin ? sessionStorage.getItem("sp_admin_token") : getToken();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(path, { ...options, headers });
+  // 타임아웃: 서버·터널이 응답 없이 매달릴 때 요청을 끊는다 (status 0으로 구분)
+  const ctrl = timeoutMs ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  let res: Response;
+  try {
+    res = await fetch(path, { ...rest, headers, signal: ctrl?.signal });
+  } catch (e: any) {
+    throw new ApiError(0, e?.name === "AbortError" ? "요청 시간이 초과되었습니다." : "네트워크 오류가 발생했습니다.");
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   if (!res.ok) {
     let detail = `오류가 발생했습니다 (${res.status})`;
     try {
       const j = await res.json();
-      if (j.detail) detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+      if (j.detail) detail = typeof j.detail === "string" ? j.detail
+        : (j.detail.message ?? JSON.stringify(j.detail));
     } catch {}
     throw new ApiError(res.status, detail);
   }
   return res.json();
 }
 
-export const post = (path: string, body: any, admin = false) =>
-  api(path, { method: "POST", body: JSON.stringify(body) }, admin);
+export const post = (path: string, body: any, admin = false, timeoutMs?: number) =>
+  api(path, { method: "POST", body: JSON.stringify(body), timeoutMs }, admin);
 
 // ---------- 타입 ----------
 export interface State {
@@ -74,10 +90,22 @@ export interface State {
   session_dates: string[];
   draft_min_chars: number;
   draft_max_chars: number;
+  feedback_budget_secs?: number;
 }
 
 export interface Content {
+  recruitment_open?: boolean;
   consent: any;
   survey: any;
   topics: any[];
+}
+
+/** 입력 중 자동 대시: 한국 휴대폰(01x)은 3-4-4, 그 외(외국 번호 등)는 숫자만. */
+export function formatPhone(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  if (!d.startsWith("01")) return d.slice(0, 15);
+  const k = d.slice(0, 11);
+  if (k.length <= 3) return k;
+  if (k.length <= 7) return `${k.slice(0, 3)}-${k.slice(3)}`;
+  return `${k.slice(0, 3)}-${k.slice(3, 7)}-${k.slice(7)}`;
 }

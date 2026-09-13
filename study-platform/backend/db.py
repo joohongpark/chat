@@ -28,6 +28,8 @@ DEFAULT_SETTINGS = {
     "draft_max_chars": "800",     # 초고 소프트 검증 상한(글자 수)
     "model_name": "gemma-4-31b-it",
     "expert_code": "2026",        # 전문가 설문 접속 코드. 빈 문자열이면 코드 없이 접속 가능
+    "feedback_timeout_secs": "30",   # gemma API 호출 1회 제한(초). 행 걸린 요청을 끊는다
+    "feedback_budget_secs": "180",   # 프런트 피드백 재시도 총 예산(초). 초과 시 사과 안내
 }
 
 
@@ -216,13 +218,13 @@ def create_participant(phone: str, consent_answers: dict, lang: str) -> dict:
 
 
 def set_background(pid: str, first_language: str, learn_period: str,
-                   topik: str, native_korean: bool) -> None:
+                   topik: str, native_korean: bool, ineligible: bool) -> None:
     with _lock:
         _db().execute(
             "UPDATE participants SET first_language = ?, learn_period = ?, topik = ?, "
             "native_korean = ?, background_at = ?, ineligible = ? WHERE id = ?",
             (first_language, learn_period, topik, int(native_korean), time.time(),
-             int(native_korean), pid),
+             int(ineligible), pid),
         )
         _db().commit()
 

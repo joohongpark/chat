@@ -33,8 +33,11 @@ export default function Session({
   const [softWarn, setSoftWarn] = useState<null | "short" | "long">(null);
   const [revising, setRevising] = useState(false);
   const [revision, setRevision] = useState("");
+  const [doneState, setDoneState] = useState<State | null>(null);
   const [peek, setPeek] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
+  const [slow, setSlow] = useState(false);       // 피드백 지연 안내 표시 중
+  const [gaveUp, setGaveUp] = useState(false);   // 재시도 예산 소진 — 사과 안내
   const bottomRef = useRef<HTMLDivElement>(null);
   const loopRunning = useRef(false);
 
@@ -57,29 +60,58 @@ export default function Session({
     return out;
   };
 
-  // 문장별 피드백 루프: stage가 feedback인 동안 서버를 반복 호출
+  // 문장별 피드백 루프: stage가 feedback인 동안 서버를 반복 호출.
+  // 실패(gemma 무응답·503·네트워크)는 안내를 띄우고 자동 재시도하며,
+  // 첫 실패부터 예산(feedback_budget_secs)을 넘기면 사과하고 멈춘다.
   const runFeedbackLoop = async () => {
     if (loopRunning.current) return;
     loopRunning.current = true;
     setThinking(true);
+    setErr("");
+    setGaveUp(false);
+    setSlow(false);
+    const budgetMs = (state.feedback_budget_secs ?? 180) * 1000;
+    let firstFailAt: number | null = null;
     try {
       for (;;) {
-        const r = await post(`/api/session/${sessionId}/feedback-next`, {});
-        if (r.feedback) {
-          setItems((p) => [...p, {
-            who: "bot", kind: "feedback", text: r.feedback,
-            sentence: r.sentence, num: r.index + 1,
-          }]);
-          setProgress({ cur: r.index + 1, total: r.total });
+        try {
+          const r = await post(`/api/session/${sessionId}/feedback-next`, {}, false, 35_000);
+          firstFailAt = null;
+          setSlow(false);
+          if (r.feedback) {
+            setItems((p) => [...p, {
+              who: "bot", kind: "feedback", text: r.feedback,
+              sentence: r.sentence, num: r.index + 1,
+            }]);
+            setProgress({ cur: r.index + 1, total: r.total });
+          }
+          if (r.done) break;
+        } catch (e: any) {
+          if (firstFailAt === null) firstFailAt = Date.now();
+          if (Date.now() - firstFailAt >= budgetMs) {
+            setGaveUp(true);
+            return;
+          }
+          setSlow(true);
+          await new Promise((res) => setTimeout(res, 3000));
+          // 서버 상태와 재동기화 (서버가 이미 다음 단계로 갔을 수도 있음)
+          try {
+            const d = await api(`/api/session/${sessionId}`, { timeoutMs: 15_000 });
+            setItems(toItems(d.messages));
+            setProgress({ cur: d.next_chunk, total: d.chunks_total });
+            if (d.stage !== "feedback") {
+              setStage(d.stage);
+              setProgress(null);
+              return;
+            }
+          } catch { /* 재동기화 실패 → 다음 바퀴에서 다시 시도 */ }
         }
-        if (r.done) break;
       }
       setStage("chat");
       setProgress(null);
-    } catch (e: any) {
-      setErr(e.message);
     } finally {
       setThinking(false);
+      setSlow(false);
       loopRunning.current = false;
     }
   };
@@ -100,7 +132,7 @@ export default function Session({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [items, thinking, celebrate]);
+  }, [items, thinking, celebrate, slow, gaveUp]);
 
   if (err && !data) return <ErrorNote msg={err} />;
   if (!data) return <Spinner />;
@@ -140,7 +172,8 @@ export default function Session({
     setErr("");
     setThinking(true);
     try {
-      await post(`/api/session/${sessionId}/revision`, { text });
+      const r = await post(`/api/session/${sessionId}/revision`, { text });
+      setDoneState(r.state ?? null);
       setItems((p) => [...p, { who: "user", kind: "revision", text }]);
       setRevising(false);
       setStage("done");
@@ -310,6 +343,35 @@ export default function Session({
             </div>
           </div>
         )}
+        {slow && thinking && (
+          <div className="flex justify-start">
+            <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800">
+              🐢 {both({
+                ko: "지금 조금 느려요. 잠깐만 기다려 주세요.",
+                en: "It's a bit slow right now. Please wait a moment.",
+              })}
+            </div>
+          </div>
+        )}
+        {gaveUp && stage === "feedback" && !thinking && (
+          <Card className="p-5 text-center">
+            <div className="text-3xl">🙏</div>
+            <p className="mt-2 text-[15px] font-bold leading-relaxed">
+              {t({ ko: "죄송해요. 지금은 피드백을 만들 수 없어요.", en: "Sorry, feedback is not working right now." })}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-stone-600">
+              {both({
+                ko: "쓰신 글은 저장되어 있어요. 조금 뒤에 [다시 해 보기]를 눌러 주세요.",
+                en: "Your writing is saved. Please press [Try again] a little later.",
+              })}
+            </p>
+            <div className="mt-4">
+              <Button onClick={runFeedbackLoop}>
+                {t({ ko: "다시 해 보기 🔄", en: "Try again 🔄" })}
+              </Button>
+            </div>
+          </Card>
+        )}
         {celebrate && (
           <Card className="p-6 text-center">
             <div className="text-3xl">🎉</div>
@@ -329,6 +391,14 @@ export default function Session({
                     en: "Thank you for your hard work! See you next time.",
                   })}
             </p>
+            {data.session_no < state.session_count && doneState?.next_open_at && (
+              <p className="mt-2 text-[15px] font-semibold text-crimson-700">
+                {t({
+                  ko: `다음 쓰기 활동은 ${doneState.next_open_at.slice(0, 10)}부터 할 수 있어요.`,
+                  en: `Your next writing session opens on ${doneState.next_open_at.slice(0, 10)}.`,
+                })}
+              </p>
+            )}
             <div className="mt-4">
               <Button onClick={onExit}>
                 {data.session_no >= state.session_count
@@ -341,7 +411,16 @@ export default function Session({
         <div ref={bottomRef} />
       </div>
 
-      {err && !celebrate && <ErrorNote msg={err} />}
+      {err && !celebrate && (
+        <div className="space-y-2">
+          <ErrorNote msg={err} />
+          {stage === "feedback" && !thinking && (
+            <Button full onClick={runFeedbackLoop}>
+              {t({ ko: "피드백 이어서 받기 🔄", en: "Continue feedback 🔄" })}
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* 초고 입력 */}
       {stage === "draft" && !celebrate && (

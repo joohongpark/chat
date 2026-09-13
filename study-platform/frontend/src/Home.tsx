@@ -77,6 +77,11 @@ export default function Home({
             </div>
           ))}
         </div>
+        <p className="mt-6 text-center">
+          <button onClick={onReset} className="text-xs text-stone-400 underline hover:text-stone-600">
+            {t({ ko: "처음 화면으로 돌아가기", en: "Back to the start screen" })}
+          </button>
+        </p>
       </Card>
     );
   }
@@ -159,11 +164,6 @@ export default function Home({
         </Card>
       )}
 
-      <p className="text-center">
-        <button onClick={onReset} className="text-xs text-stone-400 underline hover:text-stone-600">
-          {t({ ko: "다른 전화번호로 시작하기", en: "Start with a different phone number" })}
-        </button>
-      </p>
     </div>
   );
 }

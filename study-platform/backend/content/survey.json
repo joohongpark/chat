@@ -41,8 +41,8 @@
         "id": "native_korean",
         "type": "choice",
         "text": {
-          "ko": "한국어가 모국어입니까?",
-          "en": "Is Korean your first language?"
+          "ko": "한국어가 모국어입니까? (한국어가 모국어인 분은 이 연구에 참여할 수 없습니다.)",
+          "en": "Is Korean your first language? (Native Korean speakers cannot participate in this study.)"
         },
         "options": [
           {
@@ -59,14 +59,101 @@
       },
       {
         "id": "first_language",
-        "type": "text",
+        "type": "choice_other",
         "text": {
           "ko": "모국어가 무엇입니까?",
           "en": "What is your first language?"
         },
-        "placeholder": {
-          "ko": "예: 중국어, 베트남어, 영어 …",
-          "en": "e.g., Chinese, Vietnamese, English …"
+        "options": [
+          {
+            "value": "중국어",
+            "ko": "중국어",
+            "en": "中文"
+          },
+          {
+            "value": "베트남어",
+            "ko": "베트남어",
+            "en": "Tiếng Việt"
+          },
+          {
+            "value": "우즈베크어",
+            "ko": "우즈베크어",
+            "en": "Oʻzbekcha"
+          },
+          {
+            "value": "몽골어",
+            "ko": "몽골어",
+            "en": "Монгол"
+          },
+          {
+            "value": "네팔어",
+            "ko": "네팔어",
+            "en": "नेपाली"
+          },
+          {
+            "value": "영어",
+            "ko": "영어",
+            "en": "English"
+          },
+          {
+            "value": "일본어",
+            "ko": "일본어",
+            "en": "日本語"
+          },
+          {
+            "value": "미얀마어",
+            "ko": "미얀마어",
+            "en": "မြန်မာ"
+          },
+          {
+            "value": "벵골어",
+            "ko": "벵골어",
+            "en": "বাংলা"
+          },
+          {
+            "value": "러시아어",
+            "ko": "러시아어",
+            "en": "Русский"
+          },
+          {
+            "value": "인도네시아어",
+            "ko": "인도네시아어",
+            "en": "Bahasa Indonesia"
+          },
+          {
+            "value": "태국어",
+            "ko": "태국어",
+            "en": "ภาษาไทย"
+          },
+          {
+            "value": "프랑스어",
+            "ko": "프랑스어",
+            "en": "Français"
+          },
+          {
+            "value": "스페인어",
+            "ko": "스페인어",
+            "en": "Español"
+          },
+          {
+            "value": "독일어",
+            "ko": "독일어",
+            "en": "Deutsch"
+          },
+          {
+            "value": "이탈리아어",
+            "ko": "이탈리아어",
+            "en": "Italiano"
+          },
+          {
+            "value": "other",
+            "ko": "기타",
+            "en": "Other"
+          }
+        ],
+        "other_placeholder": {
+          "ko": "모국어를 적어 주세요 (어떤 언어로 적어도 좋아요)",
+          "en": "Please write your first language (any language is fine)"
         }
       },
       {
@@ -126,6 +213,30 @@
             "value": "none",
             "ko": "시험을 본 적 없음",
             "en": "I have not taken the test"
+          }
+        ]
+      },
+      {
+        "id": "self_level",
+        "type": "choice",
+        "show_if": {
+          "id": "topik",
+          "value": "none"
+        },
+        "text": {
+          "ko": "한국어 수준이 어느 정도라고 생각합니까? (중급 이상인 분은 이 연구에 참여할 수 없습니다.)",
+          "en": "How would you rate your Korean level? (Learners at intermediate level or above cannot participate in this study.)"
+        },
+        "options": [
+          {
+            "value": "beginner",
+            "ko": "초급이에요 (TOPIK 1~2급 정도)",
+            "en": "Beginner (around TOPIK 1–2)"
+          },
+          {
+            "value": "intermediate",
+            "ko": "중급 이상이에요",
+            "en": "Intermediate or above"
           }
         ]
       }

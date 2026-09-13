@@ -29,7 +29,7 @@ cd backend
 
 ## 자주 바꾸는 것
 
-- 설문 문항: `backend/content/survey.json` (효능감 11문항은 초안 — 확정 시 텍스트만 교체, id는 유지)
+- 설문 문항: `backend/content/survey.json` (효능감 11문항 확정 — 2026-09-11 학습자 수집 시작으로 동결. 논문 표 3-6, 전문가 설문 부록과 일치. 사전·사후 동일 원칙상 변경 금지)
 - 동의서 문구/사례 빈칸: `backend/content/consent.json`
 - 쓰기 주제: `backend/content/topics.json`
 - 운영 정책(활동 간격, 사후 마감, 모집 열림, 초고 글자 수, 모델명): 대시보드 ⚙️ 설정에서 실시간 변경

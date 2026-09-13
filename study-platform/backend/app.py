@@ -62,7 +62,9 @@ if not api_key:
     print("WARNING: GEMINI_API_KEY not set. 피드백 요청이 실패합니다.")
     client = None
 else:
-    client = genai.Client(api_key=api_key)
+    # 기본 30초. 실제 호출은 설정 feedback_timeout_secs를 per-request로 적용한다.
+    # (gemma API가 응답 없이 무한 대기하는 사례 대비 — 2026-09-13 장애)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=30_000))
 
 # --- 프롬프트 (chatbot과 동일 파일) ---
 with open(BASE / "프롬프트.json", "r", encoding="utf-8") as f:
@@ -81,7 +83,48 @@ SURVEY = _load_content("survey.json")
 TOPICS = _load_content("topics.json")["topics"]
 EXPERT = _load_content("expert.json")
 
+# 콘텐츠 JSON 핫리로드: 파일이 바뀌면 서버 재시작 없이 다음 요청에서 반영.
+# (참조를 유지하기 위해 in-place로 갱신한다)
+_content_mtimes: dict = {}
+
+def _refresh_content() -> None:
+    targets = [
+        ("consent.json", CONSENT, None),
+        ("survey.json", SURVEY, None),
+        ("topics.json", TOPICS, "topics"),
+        ("expert.json", EXPERT, None),
+    ]
+    for name, ref, key in targets:
+        path = BASE / "content" / name
+        try:
+            mt = path.stat().st_mtime
+        except OSError:
+            continue
+        if _content_mtimes.get(name) == mt:
+            continue
+        try:
+            data = _load_content(name)
+        except Exception as e:
+            print(f"[CONTENT] {name} 재로드 실패(기존 내용 유지): {e}")
+            continue
+        if key:
+            data = data[key]
+        if isinstance(ref, dict):
+            ref.clear(); ref.update(data)
+        else:
+            ref.clear(); ref.extend(data)
+        _content_mtimes[name] = mt
+        print(f"[CONTENT] {name} 재로드 완료")
+
+_refresh_content()
+
 app = FastAPI()
+
+
+@app.middleware("http")
+async def _content_hot_reload(request, call_next):
+    _refresh_content()
+    return await call_next(request)
 
 
 # ---------------------------------------------------------------------------
@@ -96,7 +139,8 @@ def normalize_phone(raw: str) -> str:
 
 
 def valid_phone(phone: str) -> bool:
-    return 8 <= len(phone) <= 15
+    # 문자 기프티콘 발송이 가능한 한국 휴대폰 번호만 허용
+    return len(phone) == 11 and phone.startswith("010")
 
 
 def kst_iso(ts: Optional[float]) -> Optional[str]:
@@ -136,6 +180,8 @@ def settings_dict() -> dict:
         "draft_max_chars": int(s.get("draft_max_chars", "800")),
         "model_name": s.get("model_name", "gemini-2.5-flash"),
         "expert_code": s.get("expert_code", ""),
+        "feedback_timeout_secs": int(s.get("feedback_timeout_secs", "30")),
+        "feedback_budget_secs": int(s.get("feedback_budget_secs", "180")),
     }
 
 
@@ -205,6 +251,7 @@ def participant_state(p: dict) -> dict:
         "session_dates": [kst_iso(x["completed_at"]) for x in done_sessions],
         "draft_min_chars": s["draft_min_chars"],
         "draft_max_chars": s["draft_max_chars"],
+        "feedback_budget_secs": s["feedback_budget_secs"],
     }
 
 
@@ -245,7 +292,8 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
     ]
     contents.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
 
-    model_name = settings_dict()["model_name"]
+    s = settings_dict()
+    model_name = s["model_name"]
     print(f"[FEEDBACK] session={session_id} model={model_name} history={len(history)} text={learner_text!r}")
 
     # Gemma 계열은 system instruction 미지원: 같은 시스템 프롬프트를
@@ -258,6 +306,8 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
             parts=[types.Part(text=system_instruction + "\n\n" + first.parts[0].text)],
         )
 
+    # 1회 시도 + per-request 타임아웃. 재시도·대기 안내·포기 판단은 프런트가 담당한다
+    # (서버가 재시도를 붙잡고 있으면 참여자에게 중간 안내를 줄 수 없음).
     try:
         response = client.models.generate_content(
             model=model_name,
@@ -267,6 +317,7 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
                 temperature=decoding["temperature"],
                 top_p=decoding["top_p"],
                 max_output_tokens=decoding["max_tokens"],
+                http_options=types.HttpOptions(timeout=s["feedback_timeout_secs"] * 1000),
             ),
         )
         feedback = response.text
@@ -274,7 +325,8 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
             raise ValueError("빈 응답")
     except Exception as e:
         print(f"[FEEDBACK ERROR] {e}")
-        raise HTTPException(status_code=502, detail=f"피드백 생성 중 오류가 발생했습니다: {e}")
+        raise HTTPException(status_code=503,
+                            detail={"message": "피드백 생성이 지연되고 있습니다.", "retryable": True})
 
     db.append_message(session_id, role="user", kind="chunk", text=user_message,
                       learner_text=learner_text, rag_examples=rag_examples)
@@ -323,7 +375,7 @@ async def health():
 
 @app.get("/api/content")
 async def content():
-    return {"consent": CONSENT, "survey": SURVEY, "topics": TOPICS}
+    return {"consent": CONSENT, "survey": SURVEY, "topics": TOPICS, "recruitment_open": settings_dict()["recruitment_open"]}
 
 
 @app.post("/api/entry")
@@ -386,7 +438,8 @@ async def background(req: BackgroundRequest, authorization: Optional[str] = Head
     if p["background_at"] is not None:
         raise HTTPException(status_code=409, detail="이미 응답했습니다.")
     native = req.native_korean == "yes"
-    db.set_background(p["id"], req.first_language.strip(), req.learn_period, req.topik, native)
+    ineligible = native or req.topik in ("3+", "none_mid")
+    db.set_background(p["id"], req.first_language.strip(), req.learn_period, req.topik, native, ineligible)
     return {"state": participant_state(db.get_participant(p["id"]))}
 
 
@@ -476,7 +529,7 @@ async def session_draft(sid: str, req: TextRequest, authorization: Optional[str]
 
 
 @app.post("/api/session/{sid}/feedback-next")
-async def session_feedback_next(sid: str, authorization: Optional[str] = Header(default=None)):
+def session_feedback_next(sid: str, authorization: Optional[str] = Header(default=None)):
     """다음 문장 하나에 대한 피드백을 생성. 마지막 문장이 끝나면 stage가 chat(검토)이 된다."""
     p = require_participant(authorization)
     sess = db.get_session(sid, p["id"])
@@ -711,7 +764,8 @@ async def admin_delete_session(pid: str, session_no: int,
 @app.put("/api/admin/settings")
 async def admin_settings(req: SettingsRequest, authorization: Optional[str] = Header(default=None)):
     require_admin(authorization)
-    allowed_int = {"min_gap_days", "post_deadline_hours", "draft_min_chars", "draft_max_chars"}
+    allowed_int = {"min_gap_days", "post_deadline_hours", "draft_min_chars", "draft_max_chars",
+                   "feedback_timeout_secs", "feedback_budget_secs"}
     for k, v in req.settings.items():
         if k in allowed_int:
             db.set_setting(k, str(int(v)))
@@ -819,10 +873,12 @@ async def export_experts(authorization: Optional[str] = Header(default=None)):
     rows = [["응답", "제출 일시", *bg_keys, *rating_keys, *open_keys]]
     for i, r in enumerate(db.list_expert_responses(), 1):
         a = json.loads(r["answers"])
+        def _cell(v):
+            return ", ".join(map(str, v)) if isinstance(v, list) else v
         rows.append([i, kst_iso(r["submitted_at"]),
-                     *[a.get(k, "") for k in bg_keys],
-                     *[a.get(k, "") for k in rating_keys],
-                     *[a.get(k, "") for k in open_keys]])
+                     *[_cell(a.get(k, "")) for k in bg_keys],
+                     *[_cell(a.get(k, "")) for k in rating_keys],
+                     *[_cell(a.get(k, "")) for k in open_keys]])
     return _csv_response(rows, "experts.csv")
 
 

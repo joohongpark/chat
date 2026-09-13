@@ -3,7 +3,7 @@ import { api, post } from "./lib";
 import { Button, Card, Modal, Spinner, ErrorNote } from "./ui";
 
 const LEARN_LABEL: Record<string, string> = { lt6m: "6개월 미만", "6m-1y": "6개월~1년", "1y-2y": "1~2년", gt2y: "2년 이상" };
-const TOPIK_LABEL: Record<string, string> = { "1": "1급", "2": "2급", "3+": "3급 이상", none: "미응시" };
+const TOPIK_LABEL: Record<string, string> = { "1": "1급", "2": "2급", "3+": "3급 이상", none: "미응시(초급)", none_mid: "미응시(중급 이상)" };
 
 const STEP_LABEL: Record<string, string> = {
   background: "배경 정보 대기",
@@ -219,6 +219,8 @@ export default function Admin() {
             ["post_deadline_hours", "사후 설문 마감(시간)"],
             ["draft_min_chars", "초고 '짧음' 안내 기준(글자)"],
             ["draft_max_chars", "초고 '긺' 안내 기준(글자)"],
+            ["feedback_timeout_secs", "피드백 API 제한(초)"],
+            ["feedback_budget_secs", "피드백 재시도 예산(초)"],
           ].map(([key, label]) => (
             <label key={key} className="text-sm">
               <span className="text-stone-500">{label}</span>
@@ -359,7 +361,7 @@ export default function Admin() {
                     <td className="p-2.5 text-stone-500">{r.submitted_at}</td>
                     <td className="p-2.5">{r.answers.career}</td>
                     <td className="p-2.5">{r.answers.writing_period}</td>
-                    <td className="p-2.5">{r.answers.level}</td>
+                    <td className="p-2.5">{Array.isArray(r.answers.level) ? r.answers.level.join(", ") : r.answers.level}</td>
                     <td className="p-2.5">{r.answers.ai_exp}{r.answers.ai_tools ? ` (${r.answers.ai_tools})` : ""}</td>
                     <td className="p-2.5">
                       <button onClick={() => setExpertDetail(r)} className="text-xs font-semibold text-crimson-600 hover:underline">상세</button>
@@ -384,7 +386,7 @@ export default function Admin() {
             <p className="text-lg font-bold">전문가 응답 상세</p>
             <p className="mt-1 text-xs text-stone-400">제출: {expertDetail.submitted_at}</p>
             <p className="mt-2 text-sm text-stone-600">
-              경력 {expertDetail.answers.career} · 쓰기 경험 {expertDetail.answers.writing_period} · 지도 {expertDetail.answers.level} · 현재 활동 {expertDetail.answers.active} · AI {expertDetail.answers.ai_exp}
+              경력 {expertDetail.answers.career} · 쓰기 경험 {expertDetail.answers.writing_period} · 지도 {Array.isArray(expertDetail.answers.level) ? expertDetail.answers.level.join(", ") : expertDetail.answers.level} · 현재 활동 {expertDetail.answers.active} · AI {expertDetail.answers.ai_exp}
             </p>
             {[1, 2, 3, 4, 5, 6].map((no) => (
               <div key={no} className="mt-3 rounded-lg bg-stone-50 p-3 text-xs">

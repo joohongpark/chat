@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { post, useLang, useT, State, Content } from "./lib";
+import { post, useLang, useT, State, Content, formatPhone } from "./lib";
 import { Button, Card, CheckRow, ChoiceRow, ErrorNote } from "./ui";
 
 export default function Consent({
-  content, phone, onRegistered, onBack,
+  content, onRegistered, onBack,
 }: {
   content: Content;
-  phone: string;
   onRegistered: (token: string, state: State) => void;
   onBack: () => void;
 }) {
@@ -14,6 +13,7 @@ export default function Consent({
   const t = useT();
   const c = content.consent;
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [phone, setPhone] = useState("");
   const [privacy, setPrivacy] = useState<null | boolean>(null);
   const [agree, setAgree] = useState<null | boolean>(null);
   const [busy, setBusy] = useState(false);
@@ -22,6 +22,7 @@ export default function Consent({
 
   const allChecked = c.confirm_items.every((i: any) => checks[i.id]);
   const ready = allChecked && privacy === true && agree === true;
+  const phoneOk = /^010\d{8}$/.test(phone.replace(/\D/g, ""));
   const anyDeclined = privacy === false || agree === false;
 
   const submit = async () => {
@@ -144,6 +145,37 @@ export default function Consent({
         <p className="mt-5 text-[15px] font-semibold">{t(c.final_question)}</p>
         <div className="mt-2">{yesNo(agree, setAgree)}</div>
 
+        {ready && (
+          <div className="mt-5">
+            <p className="text-[15px] font-semibold">
+              {t({
+                ko: "참여 확인과 사례 지급을 위한 휴대폰 번호를 입력해 주세요.",
+                en: "Please enter your phone number for participation tracking and the reward.",
+              })}
+            </p>
+            <p className="mt-1 text-sm text-stone-500">
+              {t({
+                ko: "사례(문자 기프티콘) 발송을 위해 010으로 시작하는 한국 휴대폰 번호만 사용할 수 있어요. 한국 휴대폰 번호가 없으면 참여할 수 없습니다.",
+                en: "Only Korean mobile numbers starting with 010 can be used, because the reward is sent as a text-message gift voucher. You cannot participate without a Korean mobile number.",
+              })}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-crimson-600">
+              {t({
+                ko: "사례가 이 번호로 문자 발송되니, 번호를 정확하게 입력했는지 다시 한 번 확인해 주세요.",
+                en: "The reward will be sent by text message to this number, so please double-check that you have entered it correctly.",
+              })}
+            </p>
+            <input
+              type="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(e) => setPhone(formatPhone(e.target.value))}
+              placeholder="010-1234-5678"
+              className="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 text-lg tracking-wide focus:border-crimson-500 focus:outline-none focus:ring-2 focus:ring-crimson-200"
+            />
+          </div>
+        )}
+
         <div className="mt-6 space-y-3">
           {err && <ErrorNote msg={err} />}
           {anyDeclined ? (
@@ -151,17 +183,17 @@ export default function Consent({
               {t({ ko: "확인", en: "OK" })}
             </Button>
           ) : (
-            <Button full disabled={!ready || busy} onClick={submit}>
+            <Button full disabled={!ready || !phoneOk || busy} onClick={submit}>
               {busy
                 ? t({ ko: "저장 중…", en: "Saving…" })
                 : t({ ko: "동의하고 시작하기", en: "Agree and continue" })}
             </Button>
           )}
-          {!ready && !anyDeclined && (
+          {(!ready || !phoneOk) && !anyDeclined && (
             <p className="text-center text-xs text-stone-400">
               {t({
-                ko: "모든 항목을 확인하고 동의를 선택하면 시작할 수 있어요.",
-                en: "Confirm all items and select agree to continue.",
+                ko: "모든 항목을 확인하고 동의한 뒤, 전화번호를 입력하면 시작할 수 있어요.",
+                en: "Confirm all items, select agree, and enter your phone number to continue.",
               })}
             </p>
           )}

@@ -12,7 +12,7 @@ const STEP_KEY = "expert_step";
 export default function Expert() {
   const [content, setContent] = useState<any>(null);
   const [needCode, setNeedCode] = useState(false);
-  const [code, setCode] = useState(() => sessionStorage.getItem("expert_code") ?? "");
+  const [code, setCode] = useState(() => localStorage.getItem("expert_code") ?? "");
   const [verified, setVerified] = useState(false);
   const [step, setStep] = useState(() => Number(localStorage.getItem(STEP_KEY) ?? 0));
   const [answers, setAnswers] = useState<Record<string, any>>(() => {
@@ -29,10 +29,10 @@ export default function Expert() {
       setContent(r.content);
       setNeedCode(r.need_code);
       if (!r.need_code) setVerified(true);
-      else if (sessionStorage.getItem("expert_code")) {
-        post("/api/expert/verify", { code: sessionStorage.getItem("expert_code") })
+      else if (localStorage.getItem("expert_code")) {
+        post("/api/expert/verify", { code: localStorage.getItem("expert_code") })
           .then(() => setVerified(true))
-          .catch(() => sessionStorage.removeItem("expert_code"));
+          .catch(() => localStorage.removeItem("expert_code"));
       }
     }).catch((e) => setErr(e.message));
   }, []);
@@ -66,7 +66,7 @@ export default function Expert() {
     setBusy(true);
     try {
       await post("/api/expert/verify", { code });
-      sessionStorage.setItem("expert_code", code);
+      localStorage.setItem("expert_code", code);
       setVerified(true);
     } catch (e: any) {
       setErr(e.message);
@@ -79,7 +79,7 @@ export default function Expert() {
     setErr("");
     setBusy(true);
     try {
-      await post("/api/expert/submit", { code: sessionStorage.getItem("expert_code") ?? "", answers: { ...answers, consent: true } });
+      await post("/api/expert/submit", { code: localStorage.getItem("expert_code") ?? "", answers: { ...answers, consent: true } });
       localStorage.removeItem(DRAFT_KEY);
       localStorage.removeItem(STEP_KEY);
       setDone(true);
@@ -150,7 +150,7 @@ export default function Expert() {
   );
 
   if (done) return endCard("🙏", "설문이 제출되었습니다",
-    "소중한 시간을 내어 검토해 주셔서 진심으로 감사드립니다. 사례는 안내드린 방법으로 보내드리겠습니다.");
+    "소중한 시간을 내어 검토해 주셔서 진심으로 감사드립니다. 사례 지급을 위해 연구자 번호 000-0000-0000로 \"설문을 완료했습니다\"라고 문자를 보내 주세요. 확인 후 그 번호로 올리브영 모바일 상품권 1만 원을 보내드립니다. (번호는 발송 후 즉시 폐기하며, 설문 응답과 연결되지 않습니다.)");
   if (declined) return endCard("🙏", "설문이 종료되었습니다",
     "동의하지 않으셔서 설문을 종료합니다. 시간을 내어 주셔서 감사합니다.");
   if (screenedOut) return endCard("🙏", "참여해 주셔서 감사합니다",
@@ -224,20 +224,29 @@ export default function Expert() {
               return (
                 <div key={q.id}>
                   <p className="font-semibold text-[15px]">{q.text}</p>
-                  {q.type === "choice" ? (
+                  {q.type === "choice" || q.type === "multi" ? (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {q.options.map((o: string) => (
-                        <button key={o} type="button"
-                          onClick={() => set(q.id, o)}
-                          className={
-                            "rounded-xl border px-4 py-2.5 text-[15px] transition " +
-                            (answers[q.id] === o
-                              ? "border-crimson-500 bg-crimson-50 font-semibold text-crimson-900"
-                              : "border-stone-200 bg-white hover:bg-stone-50")
-                          }>
-                          {o}
-                        </button>
-                      ))}
+                      {q.options.map((o: string) => {
+                        const multi = q.type === "multi";
+                        const cur: string[] = multi && Array.isArray(answers[q.id]) ? answers[q.id] : [];
+                        const isSel = multi ? cur.includes(o) : answers[q.id] === o;
+                        return (
+                          <button key={o} type="button"
+                            onClick={() =>
+                              multi
+                                ? set(q.id, isSel ? cur.filter((x) => x !== o) : [...cur, o])
+                                : set(q.id, o)
+                            }
+                            className={
+                              "rounded-xl border px-4 py-2.5 text-[15px] transition " +
+                              (isSel
+                                ? "border-crimson-500 bg-crimson-50 font-semibold text-crimson-900"
+                                : "border-stone-200 bg-white hover:bg-stone-50")
+                            }>
+                            {o}
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : (
                     <input value={answers[q.id] ?? ""} onChange={(e) => set(q.id, e.target.value)}
@@ -269,8 +278,8 @@ export default function Expert() {
             </ul>
           </div>
           <p className="mt-4 text-sm text-stone-500">
-            다음 화면부터 사례 6개를 하나씩 검토하시게 됩니다. 응답은 자동으로 저장되므로,
-            중간에 창을 닫아도 다시 열면 이어서 하실 수 있습니다.
+            다음 화면부터 사례 6개를 하나씩 검토하시게 됩니다. 응답이 중간에 저장되지 않을 수
+            있으니, 가급적 한 번에 완료해 주시기를 부탁드립니다.
           </p>
         </Card>
         {nav(true)}
