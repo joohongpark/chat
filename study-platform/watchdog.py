@@ -22,6 +22,7 @@ import os
 import sqlite3
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -37,6 +38,8 @@ NTFY_URL = "https://ntfy.sh"
 DB_PATH = Path(os.environ.get("STUDY_DB", HERE / "backend" / "study.db"))
 STATE_PATH = HERE / "watchdog_state.json"
 
+EXT_URL = "https://chat.example.org/api/health"   # 외부 시점 체크 대상(공개 도메인)
+EXT_CHECK_EVERY = 10 * 60          # 외부 체크 주기(초). check-host.net 무리하지 않게
 HEALTH_FAILS_BEFORE_ALERT = 2      # 연속 실패 몇 회부터 다운으로 판단
 REMIND_EVERY_SECS = 30 * 60        # 다운 지속 리마인드 간격
 STALL_AFTER_SECS = 10 * 60         # feedback 단계 무활동 → 멈춤 의심
@@ -150,6 +153,54 @@ def check_health(state: dict) -> None:
         since = datetime.fromtimestamp(h["down_since"], KST).strftime("%H:%M")
         if notify("🔴 서버 다운 지속", f"{mins}째 응답 없음 ({since}부터)", 4, ["rotating_light"]):
             h["last_remind"] = now
+
+
+def check_external(state: dict, local_ok: bool) -> None:
+    """외부 시점 체크: NAT 헤어핀 때문에 이 머신에서 공개 도메인을 직접 볼 수 없어
+    check-host.net 노드 1곳을 빌려 확인한다. 로컬은 정상인데 외부만 안 되면
+    라우터 포트포워딩/DDNS/ISP 문제 (2026-09-14 아침 참여자 접속 불가 신고 계기)."""
+    e = state.setdefault("ext", {"fails": 0, "alerted": False, "last": 0, "down_since": None})
+    now = time.time()
+    if not local_ok or now - e.get("last", 0) < EXT_CHECK_EVERY:
+        return  # 로컬이 죽었으면 그쪽 알림이 우선 — 외부 체크는 보류
+    e["last"] = now
+
+    ok = None  # None = 판정 보류(체크 서비스 문제)
+    try:
+        q = urllib.parse.quote(EXT_URL, safe="")
+        req = urllib.request.Request(
+            f"https://check-host.net/check-http?host={q}&max_nodes=1",
+            headers={"Accept": "application/json"})
+        rid = json.load(urllib.request.urlopen(req, timeout=15)).get("request_id")
+        if rid:
+            time.sleep(8)  # 노드 결과 대기
+            res = json.load(urllib.request.urlopen(urllib.request.Request(
+                f"https://check-host.net/check-result/{rid}",
+                headers={"Accept": "application/json"}), timeout=15))
+            vals = [v for v in res.values() if v]
+            if vals and vals[0]:
+                r0 = vals[0][0]
+                ok = bool(r0 and r0[0] == 1 and str(r0[3]) == "200")
+    except Exception as ex:
+        log(f"외부 체크 서비스 오류(판정 보류): {ex}")
+    if ok is None:
+        return
+
+    if ok:
+        if e.get("alerted"):
+            mins = fmt_ago(now - (e.get("down_since") or now))
+            notify("🌐 외부 접속 복구", f"chat.example.org 외부에서 다시 접속됨 (불가 {mins})", 3,
+                   ["white_check_mark"])
+        state["ext"] = {"fails": 0, "alerted": False, "last": now, "down_since": None}
+        return
+    e["fails"] = e.get("fails", 0) + 1
+    if e["fails"] == 1:
+        e["down_since"] = now
+    log(f"외부 체크 실패 {e['fails']}회 연속")
+    if not e.get("alerted") and e["fails"] >= 2:
+        if notify("🌐 외부 접속 불가", "로컬 서버는 정상인데 외부에서 chat.example.org 접속이 안 됩니다.\n"
+                  "라우터 포트포워딩·DDNS·ISP를 확인하세요.", 5, ["globe_with_meridians", "rotating_light"]):
+            e["alerted"] = True
 
 
 # ---------------------------------------------------------------------------
@@ -289,6 +340,7 @@ def main() -> None:
     state = load_state()
     first_run = not state
     check_health(state)
+    check_external(state, local_ok=state.get("health", {}).get("fails", 0) == 0)
     if DB_PATH.exists():
         try:
             check_db(state, first_run)
