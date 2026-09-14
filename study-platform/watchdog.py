@@ -168,15 +168,15 @@ def check_external(state: dict, local_ok: bool) -> None:
     ok = None  # None = 판정 보류(체크 서비스 문제)
     try:
         q = urllib.parse.quote(EXT_URL, safe="")
+        # check-host.net은 파이썬 기본 UA를 403으로 막는다 → curl UA 사용
+        hdrs = {"Accept": "application/json", "User-Agent": "curl/8.5.0"}
         req = urllib.request.Request(
-            f"https://check-host.net/check-http?host={q}&max_nodes=1",
-            headers={"Accept": "application/json"})
+            f"https://check-host.net/check-http?host={q}&max_nodes=1", headers=hdrs)
         rid = json.load(urllib.request.urlopen(req, timeout=15)).get("request_id")
         if rid:
             time.sleep(8)  # 노드 결과 대기
             res = json.load(urllib.request.urlopen(urllib.request.Request(
-                f"https://check-host.net/check-result/{rid}",
-                headers={"Accept": "application/json"}), timeout=15))
+                f"https://check-host.net/check-result/{rid}", headers=hdrs), timeout=15))
             vals = [v for v in res.values() if v]
             if vals and vals[0]:
                 r0 = vals[0][0]
