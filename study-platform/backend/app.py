@@ -127,6 +127,19 @@ _refresh_content()
 
 app = FastAPI()
 
+# 접속 로그에 KST 타임스탬프 (다음 재시작부터 적용)
+import logging as _logging
+from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+_KST = _tz(_td(hours=9))
+
+class KSTLogFormatter(_logging.Formatter):
+    def formatTime(self, record, datefmt=None):
+        return _dt.fromtimestamp(record.created, _KST).strftime("%m-%d %H:%M:%S")
+
+for _name in ("uvicorn.access", "uvicorn.error"):
+    for _h in _logging.getLogger(_name).handlers:
+        _h.setFormatter(KSTLogFormatter("%(asctime)s KST %(levelname)s: %(message)s"))
+
 
 @app.middleware("http")
 async def _content_hot_reload(request, call_next):
@@ -278,9 +291,13 @@ def split_sentences(text: str) -> list[str]:
     return chunks
 
 
-def _call_openrouter(msgs: list[dict], use_system: bool, model_name: str, timeout: float) -> str:
-    """OpenRouter로 동일 모델(google/<model_name>) 호출. bf16 공급자만 허용.
-    (fp4/fp8 양자화 공급자는 3장 분석에 쓰인 Google 호스팅 bf16과 출력이 달라질 수 있어 제외)"""
+def _call_openrouter(msgs: list[dict], use_system: bool, model_name: str, timeout: float) -> tuple[str, str]:
+    """OpenRouter로 동일 모델(google/<model_name>) 호출. (text, 공급자 라벨) 반환.
+
+    bf16 공급자를 우선 시도하되(3장 분석과의 출력 정합), 해당 공급자가 죽어 있으면
+    OpenRouter가 나머지 풀에서 살아있는 공급자로 자동 우회하게 한다(allow_fallbacks).
+    2026-09-22 Venice 장애로 확인: 강제 필터(quantizations)는 풀을 좁혀 우회를 막고,
+    양자화 라벨 자체도 유동적이라 응답별 실제 공급자를 기록하는 쪽이 연구 방어에 낫다."""
     body = {
         "model": f"google/{model_name}",
         "messages": ([{"role": "system", "content": system_instruction}] if use_system else [])
@@ -288,7 +305,7 @@ def _call_openrouter(msgs: list[dict], use_system: bool, model_name: str, timeou
         "temperature": decoding["temperature"],
         "top_p": decoding["top_p"],
         "max_tokens": decoding["max_tokens"],
-        "provider": {"quantizations": ["bf16"]},
+        "provider": {"order": ["crusoe", "novita"], "allow_fallbacks": True},
     }
     r = httpx.post("https://openrouter.ai/api/v1/chat/completions",
                    headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
@@ -300,8 +317,9 @@ def _call_openrouter(msgs: list[dict], use_system: bool, model_name: str, timeou
     text = (data["choices"][0]["message"]["content"] or "").strip()
     if not text:
         raise ValueError("빈 응답")
-    print(f"[FEEDBACK] openrouter 경유 provider={data.get('provider')}")
-    return text
+    upstream = data.get("provider") or "unknown"
+    print(f"[FEEDBACK] openrouter 경유 provider={upstream}")
+    return text, f"openrouter:{upstream}"
 
 
 def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
@@ -342,8 +360,8 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
 
     if OPENROUTER_API_KEY:
         try:
-            feedback = _call_openrouter(msgs, use_system, model_name, timeout=max(5.0, total * 0.65))
-            provider = "openrouter"
+            feedback, provider = _call_openrouter(msgs, use_system, model_name,
+                                                  timeout=max(5.0, total * 0.65))
         except Exception as e:
             print(f"[FEEDBACK ERROR] openrouter: {e}")
 
@@ -733,6 +751,7 @@ async def admin_overview(authorization: Optional[str] = Header(default=None)):
             "delayed": delayed,
             "post_late": post_late,
             "last_activity": kst_iso(last_activity),
+            "reward_paid_at": kst_iso(p["reward_paid_at"]) if p["reward_paid_at"] else None,
             "completed": st["post_done"],
         })
     return {"participants": out, "settings": settings_dict()}
@@ -784,6 +803,21 @@ async def admin_delete_participant(pid: str, authorization: Optional[str] = Head
         raise HTTPException(status_code=404, detail="참여자를 찾을 수 없습니다.")
     db.backup("before_delete")
     db.delete_participant(pid)
+    return {"ok": True}
+
+
+class ParticipantRewardRequest(BaseModel):
+    paid: bool
+
+
+@app.post("/api/admin/participant/{pid}/reward")
+async def admin_participant_reward(pid: str, req: ParticipantRewardRequest,
+                                   authorization: Optional[str] = Header(default=None)):
+    """사례 지급 표시 토글. 체크 시각을 기록하고, 해제하면 지운다."""
+    require_admin(authorization)
+    if not db.get_participant(pid):
+        raise HTTPException(status_code=404, detail="참여자를 찾을 수 없습니다.")
+    db.set_reward(pid, time.time() if req.paid else None)
     return {"ok": True}
 
 
@@ -928,6 +962,148 @@ async def export_experts(authorization: Optional[str] = Header(default=None)):
                      *[_cell(a.get(k, "")) for k in rating_keys],
                      *[_cell(a.get(k, "")) for k in open_keys]])
     return _csv_response(rows, "experts.csv")
+
+
+class ExpenseRequest(BaseModel):
+    category: str
+    amount: int
+    memo: str = ""
+    spent_at: Optional[str] = None  # 'YYYY-MM-DD' (KST). 없으면 지금
+
+
+EXPENSE_CATEGORIES = ("ai", "etc")  # 수기 입력은 부수 지출만; 사례는 전용 기록에서 자동 집계
+LEARNER_REWARD_AMOUNT = 15000  # 학습자 1인 사례 (포스터 고지 금액)
+
+
+@app.get("/api/admin/expenses")
+async def admin_expenses(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    rows = db.list_expenses()
+    totals: dict = {"expert_reward": 0, "learner_reward": 0, "ai": 0, "etc": 0}
+    for r in rows:
+        totals[r["category"]] = totals.get(r["category"], 0) + r["amount"]
+    totals["expert_reward"] += sum(r["amount"] for r in db.list_expert_rewards())
+    totals["learner_reward"] += LEARNER_REWARD_AMOUNT * sum(
+        1 for pt in db.list_participants() if pt["reward_paid_at"])
+    return {
+        "expenses": [
+            {"id": r["id"], "category": r["category"], "amount": r["amount"],
+             "memo": r["memo"], "spent_at": (kst_iso(r["spent_at"]) or "")[:10]}
+            for r in rows
+        ],
+        "totals": totals,
+        "total": sum(totals.values()),
+    }
+
+
+@app.post("/api/admin/expenses")
+async def admin_add_expense(req: ExpenseRequest, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if req.category not in EXPENSE_CATEGORIES:
+        raise HTTPException(status_code=422, detail="구분이 올바르지 않습니다.")
+    if req.amount <= 0:
+        raise HTTPException(status_code=422, detail="금액은 1원 이상이어야 합니다.")
+    if req.spent_at:
+        try:
+            ts = _dt.strptime(req.spent_at, "%Y-%m-%d").replace(tzinfo=_KST).timestamp()
+        except ValueError:
+            raise HTTPException(status_code=422, detail="일자 형식은 YYYY-MM-DD 입니다.")
+    else:
+        ts = time.time()
+    eid = db.add_expense(req.category, req.amount, req.memo.strip(), ts)
+    return {"ok": True, "id": eid}
+
+
+@app.delete("/api/admin/expenses/{eid}")
+async def admin_delete_expense(eid: int, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if not db.delete_expense(eid):
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+    return {"ok": True}
+
+
+class ExpertRewardRequest(BaseModel):
+    phone: str
+    amount: int = 10000
+    memo: str = ""
+    paid_at: Optional[str] = None  # 'YYYY-MM-DD' (KST). 없으면 지금
+
+
+@app.get("/api/admin/expert-rewards")
+async def admin_expert_rewards(authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    return {"rewards": [
+        {"id": r["id"], "phone": r["phone"], "amount": r["amount"],
+         "memo": r["memo"], "paid_at": (kst_iso(r["paid_at"]) or "")[:10]}
+        for r in db.list_expert_rewards()
+    ]}
+
+
+@app.post("/api/admin/expert-rewards")
+async def admin_add_expert_reward(req: ExpertRewardRequest,
+                                  authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    digits = re.sub(r"\D", "", req.phone)
+    if not (digits.startswith("01") and 10 <= len(digits) <= 11):
+        raise HTTPException(status_code=422, detail="전화번호 형식이 올바르지 않습니다.")
+    if req.amount <= 0:
+        raise HTTPException(status_code=422, detail="금액은 1원 이상이어야 합니다.")
+    if any(r["phone"] == digits for r in db.list_expert_rewards()):
+        raise HTTPException(status_code=409, detail="이미 지급 기록이 있는 번호입니다. 중복 지급이 아닌지 확인하세요.")
+    if req.paid_at:
+        try:
+            ts = _dt.strptime(req.paid_at, "%Y-%m-%d").replace(tzinfo=_KST).timestamp()
+        except ValueError:
+            raise HTTPException(status_code=422, detail="일자 형식은 YYYY-MM-DD 입니다.")
+    else:
+        ts = time.time()
+    rid = db.add_expert_reward(digits, req.amount, req.memo.strip(), ts)
+    return {"ok": True, "id": rid}
+
+
+@app.delete("/api/admin/expert-rewards/{rid}")
+async def admin_delete_expert_reward(rid: int, authorization: Optional[str] = Header(default=None)):
+    require_admin(authorization)
+    if not db.delete_expert_reward(rid):
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+    return {"ok": True}
+
+
+_openrouter_credits_cache: dict = {"ts": 0.0, "data": None}
+
+
+@app.get("/api/admin/openrouter")
+async def admin_openrouter(authorization: Optional[str] = Header(default=None)):
+    """OpenRouter 크레딧 사용량/잔액 조회 (60초 캐시, 키는 서버에만 둠)."""
+    require_admin(authorization)
+    if not OPENROUTER_API_KEY:
+        return {"available": False}
+    now = time.time()
+    if _openrouter_credits_cache["data"] is None or now - _openrouter_credits_cache["ts"] > 60:
+        def _fetch():
+            r = httpx.get(
+                "https://openrouter.ai/api/v1/credits",
+                headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
+                timeout=10.0,
+            )
+            r.raise_for_status()
+            return r.json().get("data") or {}
+        try:
+            _openrouter_credits_cache["data"] = await asyncio.to_thread(_fetch)
+            _openrouter_credits_cache["ts"] = now
+        except Exception as e:
+            if _openrouter_credits_cache["data"] is None:
+                raise HTTPException(status_code=502, detail=f"OpenRouter 조회 실패: {e}")
+    d = _openrouter_credits_cache["data"]
+    total = float(d.get("total_credits") or 0)
+    used = float(d.get("total_usage") or 0)
+    return {
+        "available": True,
+        "total_credits": total,
+        "total_usage": used,
+        "remaining": total - used,
+        "fetched_at": kst_iso(_openrouter_credits_cache["ts"]),
+    }
 
 
 @app.post("/api/admin/backup")

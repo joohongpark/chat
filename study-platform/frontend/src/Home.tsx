@@ -58,6 +58,7 @@ export default function Home({
 
   if (state.step === "done") {
     return (
+      <>
       <Card className="p-8 text-center">
         <div className="text-4xl">🎉</div>
         <h1 className="mt-3 text-xl font-bold">
@@ -65,8 +66,8 @@ export default function Home({
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
           {t({
-            ko: "참여해 주셔서 정말 감사합니다. 사례 안내는 등록하신 전화번호로 보내 드릴게요.",
-            en: "Thank you so much for participating. Information about the reward will be sent to your registered phone number.",
+            ko: "참여해 주셔서 정말 감사합니다. 사례(편의점 모바일 상품권 15,000원)는 활동 완료 후 2주 안에 등록하신 전화번호로 문자로 보내 드려요.",
+            en: "Thank you so much for participating. Your reward (a 15,000 KRW convenience store mobile gift card) will be sent by text message to your registered phone number within two weeks.",
           })}
         </p>
         <div className="mx-auto mt-6 max-w-xs space-y-2 text-left">
@@ -83,6 +84,13 @@ export default function Home({
           </button>
         </p>
       </Card>
+      <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-stone-800">
+        {t({
+          ko: "📢 이 연구와 관계없는 안내예요. 몽골인 한국어 학습자(TOPIK 2급~6급)를 찾는 다른 연구가 있어요. 실험을 완료하면 15,000원을 드려요. 관심이 있으면 연락해 보세요. (카카오톡: melon132 / 메일: contact@example.org)",
+          en: "📢 This notice is not related to this study. Another study is looking for Mongolian learners of Korean (TOPIK level 2\u20136). You will receive 15,000 KRW for completing it. If you are interested, please contact: KakaoTalk melon132 / email: contact@example.org",
+        })}
+      </p>
+      </>
     );
   }
 

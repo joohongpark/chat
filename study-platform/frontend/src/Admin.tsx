@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, post } from "./lib";
+import { api, formatPhone, post } from "./lib";
 import { Button, Card, Modal, Spinner, ErrorNote } from "./ui";
 
 const LEARN_LABEL: Record<string, string> = { lt6m: "6개월 미만", "6m-1y": "6개월~1년", "1y-2y": "1~2년", gt2y: "2년 이상" };
+const EXP_CATS: [string, string][] = [["expert_reward", "전문가 사례"], ["learner_reward", "학습자 사례"], ["ai", "AI 비용"], ["etc", "기타"]];
+const EXP_CAT_LABEL: Record<string, string> = Object.fromEntries(EXP_CATS);
+const EXP_INPUT_CATS = EXP_CATS.filter(([k]) => k === "ai" || k === "etc");
 const TOPIK_LABEL: Record<string, string> = { "1": "1급", "2": "2급", "3+": "3급 이상", none: "미응시(초급)", none_mid: "미응시(중급 이상)" };
 
 const STEP_LABEL: Record<string, string> = {
@@ -24,6 +27,12 @@ export default function Admin() {
   const [content, setContent] = useState<any>(null);
   const [experts, setExperts] = useState<any[]>([]);
   const [expertDetail, setExpertDetail] = useState<any>(null);
+  const [expenses, setExpenses] = useState<any>(null);
+  const [orCredits, setOrCredits] = useState<any>(null);
+  const [expForm, setExpForm] = useState<any>({ category: "ai", amount: "", memo: "", spent_at: "" });
+  const [expRewards, setExpRewards] = useState<any[]>([]);
+  const [rewardOpen, setRewardOpen] = useState(false);
+  const [erForm, setErForm] = useState<any>({ phone: "", amount: "10000", memo: "" });
   const [detail, setDetail] = useState<any>(null);
   const [detailTab, setDetailTab] = useState<string>("");
   const [settings, setSettings] = useState<any>(null);
@@ -38,6 +47,9 @@ export default function Admin() {
       setData(r);
       setSettings(r.settings);
       const ex = await api("/api/admin/experts", {}, true);
+      try { setExpenses(await api("/api/admin/expenses", {}, true)); } catch { setExpenses(null); }
+      try { setOrCredits(await api("/api/admin/openrouter", {}, true)); } catch { setOrCredits(null); }
+      try { setExpRewards((await api("/api/admin/expert-rewards", {}, true)).rewards); } catch { setExpRewards([]); }
       setExperts(ex.responses);
     } catch (e: any) {
       if (e.status === 401) {
@@ -277,12 +289,13 @@ export default function Admin() {
               <th className="p-3">사전/사후</th>
               <th className="p-3">TOPIK</th>
               <th className="p-3">마지막 활동</th>
+              <th className="p-3">지급</th>
               <th className="p-3">상세</th>
             </tr>
           </thead>
           <tbody>
             {ps.length === 0 && (
-              <tr><td colSpan={8} className="p-8 text-center text-stone-400">아직 참여자가 없습니다.</td></tr>
+              <tr><td colSpan={9} className="p-8 text-center text-stone-400">아직 참여자가 없습니다.</td></tr>
             )}
             {ps.map((p) => (
               <tr key={p.id} className="border-b border-stone-100 hover:bg-stone-50">
@@ -315,6 +328,23 @@ export default function Admin() {
                   {p.warn_topik && <span className="ml-1 text-amber-500" title="TOPIK 3급 이상 응답">⚠️</span>}
                 </td>
                 <td className="p-3 text-stone-500">{p.last_activity}</td>
+                <td className="p-3 whitespace-nowrap">
+                  <input
+                    type="checkbox" checked={!!p.reward_paid_at}
+                    className="h-4 w-4 cursor-pointer accent-emerald-600 align-middle"
+                    title={p.reward_paid_at ? `사례 지급 표시: ${p.reward_paid_at}` : "사례 미지급"}
+                    onChange={async (e) => {
+                      const next = e.target.checked;
+                      const msg = next
+                        ? `${p.phone} 님에게 사례(15,000원)를 보낸 것으로 표시할까요?`
+                        : `${p.phone} 님의 지급 표시(${p.reward_paid_at})를 취소할까요?\n실수로 체크했을 때만 취소하세요.`;
+                      if (!window.confirm(msg)) return;
+                      try { await post(`/api/admin/participant/${p.id}/reward`, { paid: next }, true); await load(); }
+                      catch (e2: any) { setErr(e2.message); }
+                    }}
+                  />
+                  {p.reward_paid_at && <span className="ml-1 align-middle text-[10px] text-stone-400">{p.reward_paid_at.slice(5, 10)}</span>}
+                </td>
                 <td className="p-3">
                   <button onClick={() => openDetail(p.id)} className="text-xs font-semibold text-crimson-600 hover:underline">
                     상세
@@ -331,6 +361,7 @@ export default function Admin() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold">🖋️ 전문가 검토 ({experts.length}명 응답)</h2>
           <div className="flex gap-2">
+            <Button small variant={rewardOpen ? "primary" : "secondary"} onClick={() => setRewardOpen(!rewardOpen)}>💸 지급 {expRewards.length}명</Button>
             <Button small variant="secondary" onClick={() => download("/api/admin/export/experts", "experts.csv")}>전문가 CSV</Button>
           </div>
         </div>
@@ -338,6 +369,61 @@ export default function Admin() {
           설문 주소: <span className="font-mono">/expert</span>
           {settings?.expert_code ? <> · 접속 코드: <span className="font-mono font-semibold">{settings.expert_code}</span></> : " · 접속 코드 없음"}
         </p>
+        {rewardOpen && (
+          <div className="mt-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
+            <p className="text-xs text-stone-500">사례를 보낸 전화번호를 기록해 두는 곳이에요. 같은 번호는 중복 등록이 막히니, 보내기 전에 아래 목록에 이미 있는지 확인하면 두 번 보내는 실수를 막을 수 있어요.</p>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="text-xs text-stone-500">전화번호
+                <input value={erForm.phone} onChange={(e) => setErForm({ ...erForm, phone: formatPhone(e.target.value) })}
+                  placeholder="010-1234-5678" className="mt-1 block w-40 rounded-lg border border-stone-300 px-2 py-2 font-mono text-sm" />
+              </label>
+              <label className="text-xs text-stone-500">금액(원)
+                <input type="number" value={erForm.amount} onChange={(e) => setErForm({ ...erForm, amount: e.target.value })}
+                  className="mt-1 block w-24 rounded-lg border border-stone-300 px-2 py-2 text-sm" />
+              </label>
+              <label className="min-w-[140px] flex-1 text-xs text-stone-500">메모
+                <input value={erForm.memo} onChange={(e) => setErForm({ ...erForm, memo: e.target.value })}
+                  placeholder="예: 올리브영 1만원 쿠폰" className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-2 text-sm" />
+              </label>
+              <Button small disabled={!erForm.phone || !Number(erForm.amount)} onClick={async () => {
+                if (!window.confirm(`${erForm.phone} 번호로 ${Number(erForm.amount).toLocaleString()}원을 지급한 것으로 기록할까요?`)) return;
+                try {
+                  await post("/api/admin/expert-rewards", { phone: erForm.phone, amount: Number(erForm.amount), memo: erForm.memo }, true);
+                  setErForm({ phone: "", amount: "10000", memo: "" });
+                  await load();
+                } catch (e: any) { setErr(e.message); }
+              }}>지급 기록</Button>
+            </div>
+            {expRewards.length > 0 && (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full min-w-[480px] text-sm">
+                  <thead>
+                    <tr className="border-b border-stone-200 text-left text-xs text-stone-500">
+                      <th className="p-2">전화번호</th><th className="p-2">금액</th><th className="p-2">일자</th><th className="p-2">메모</th><th className="p-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {expRewards.map((r: any) => (
+                      <tr key={r.id} className="border-b border-stone-100">
+                        <td className="p-2 font-mono font-semibold">{formatPhone(r.phone)}</td>
+                        <td className="p-2">{Number(r.amount).toLocaleString()}원</td>
+                        <td className="p-2 text-stone-500">{r.paid_at}</td>
+                        <td className="p-2 text-stone-600">{r.memo}</td>
+                        <td className="p-2">
+                          <button onClick={async () => {
+                            if (!window.confirm(`${formatPhone(r.phone)} 지급 기록을 삭제할까요?\n잘못 입력했을 때만 삭제하세요.`)) return;
+                            try { await api(`/api/admin/expert-rewards/${r.id}`, { method: "DELETE" }, true); await load(); }
+                            catch (e: any) { setErr(e.message); }
+                          }} className="text-xs font-semibold text-rose-500 hover:underline">삭제</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
         {experts.length === 0 ? (
           <p className="mt-4 text-center text-sm text-stone-400">아직 응답이 없습니다.</p>
         ) : (
@@ -376,6 +462,86 @@ export default function Admin() {
               </tbody>
             </table>
           </div>
+        )}
+      </Card>
+
+      {/* 지출 내역 */}
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold">💰 지출 내역{expenses ? ` — 총 ${Number(expenses.total).toLocaleString()}원` : ""}</h2>
+          {orCredits?.available && (
+            <span className="text-xs text-stone-500">
+              OpenRouter 사용 <b className="text-stone-700">${Number(orCredits.total_usage).toFixed(2)}</b>
+              {" · 잔여 "}<b className="text-stone-700">${Number(orCredits.remaining).toFixed(2)}</b>
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-stone-400">전문가 사례는 🖋️ 전문가 검토 카드의 💸 지급 기록에서, 학습자 사례는 참여자 표의 '지급' 체크(1인 15,000원)로 자동 집계돼요. 여기에는 그 외 부수 지출만 입력하세요.</p>
+        {!expenses ? (
+          <p className="mt-3 text-xs text-stone-400">지출 API가 아직 활성화되지 않았습니다 (서버 재시작 후 사용 가능).</p>
+        ) : (
+          <>
+            <div className="mt-2 flex flex-wrap gap-4 text-xs text-stone-500">
+              {EXP_CATS.map(([k, label]) => (
+                <span key={k}>{label}: <b className="text-stone-700">{Number(expenses.totals?.[k] ?? 0).toLocaleString()}원</b></span>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <label className="text-xs text-stone-500">구분
+                <select value={expForm.category} onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}
+                  className="mt-1 block rounded-lg border border-stone-300 px-2 py-2 text-sm">
+                  {EXP_INPUT_CATS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
+              <label className="text-xs text-stone-500">금액(원)
+                <input type="number" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })}
+                  className="mt-1 block w-28 rounded-lg border border-stone-300 px-2 py-2 text-sm" />
+              </label>
+              <label className="text-xs text-stone-500">일자(비우면 오늘)
+                <input type="date" value={expForm.spent_at} onChange={(e) => setExpForm({ ...expForm, spent_at: e.target.value })}
+                  className="mt-1 block rounded-lg border border-stone-300 px-2 py-2 text-sm" />
+              </label>
+              <label className="min-w-[160px] flex-1 text-xs text-stone-500">메모
+                <input value={expForm.memo} onChange={(e) => setExpForm({ ...expForm, memo: e.target.value })}
+                  placeholder="예: 1차 지급 — …8607 외 3명" className="mt-1 block w-full rounded-lg border border-stone-300 px-2 py-2 text-sm" />
+              </label>
+              <Button small disabled={!Number(expForm.amount)} onClick={async () => {
+                try {
+                  await post("/api/admin/expenses", { category: expForm.category, amount: Number(expForm.amount), memo: expForm.memo, spent_at: expForm.spent_at || null }, true);
+                  setExpForm({ ...expForm, amount: "", memo: "" });
+                  await load();
+                } catch (e: any) { setErr(e.message); }
+              }}>추가</Button>
+            </div>
+            {expenses.expenses.length > 0 && (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead>
+                    <tr className="border-b border-stone-200 bg-stone-50 text-left text-xs text-stone-500">
+                      <th className="p-2.5">일자</th><th className="p-2.5">구분</th><th className="p-2.5">금액</th><th className="p-2.5">메모</th><th className="p-2.5"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {expenses.expenses.map((r: any) => (
+                      <tr key={r.id} className="border-b border-stone-100">
+                        <td className="p-2.5 text-stone-500">{r.spent_at}</td>
+                        <td className="p-2.5">{EXP_CAT_LABEL[r.category] ?? r.category}</td>
+                        <td className="p-2.5 font-semibold">{Number(r.amount).toLocaleString()}원</td>
+                        <td className="p-2.5 text-stone-600">{r.memo}</td>
+                        <td className="p-2.5">
+                          <button onClick={async () => {
+                            if (!window.confirm("이 지출 항목을 삭제할까요?")) return;
+                            try { await api(`/api/admin/expenses/${r.id}`, { method: "DELETE" }, true); await load(); }
+                            catch (e: any) { setErr(e.message); }
+                          }} className="text-xs font-semibold text-rose-500 hover:underline">삭제</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </Card>
 

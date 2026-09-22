@@ -119,11 +119,30 @@ def init_db(db_path: str | Path, backup_dir: str | Path) -> None:
             "ALTER TABLE sessions ADD COLUMN chunks TEXT",
             "ALTER TABLE sessions ADD COLUMN next_chunk INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE messages ADD COLUMN provider TEXT",  # 피드백 생성 인프라(openrouter/google) 기록
+            "ALTER TABLE participants ADD COLUMN reward_paid_at REAL",  # 사례 지급 표시(관리자 체크)
         ):
             try:
                 _conn.execute(ddl)
             except sqlite3.OperationalError:
                 pass  # 이미 있음
+        _conn.execute("""
+            CREATE TABLE IF NOT EXISTS expenses (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                category    TEXT NOT NULL,
+                amount      INTEGER NOT NULL,
+                memo        TEXT NOT NULL DEFAULT '',
+                spent_at    REAL NOT NULL
+            )
+        """)
+        _conn.execute("""
+            CREATE TABLE IF NOT EXISTS expert_rewards (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                phone       TEXT NOT NULL,
+                amount      INTEGER NOT NULL,
+                memo        TEXT NOT NULL DEFAULT '',
+                paid_at     REAL NOT NULL
+            )
+        """)
         for k, v in DEFAULT_SETTINGS.items():
             _conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v)
@@ -470,3 +489,67 @@ def delete_token(token: str) -> None:
     with _lock:
         _db().execute("DELETE FROM tokens WHERE token = ?", (token,))
         _db().commit()
+
+
+# ---------------------------------------------------------------------------
+# 지출 내역 (연구 경비 장부)
+# ---------------------------------------------------------------------------
+
+def add_expense(category: str, amount: int, memo: str, spent_at: float) -> int:
+    with _lock:
+        cur = _db().execute(
+            "INSERT INTO expenses (category, amount, memo, spent_at) VALUES (?, ?, ?, ?)",
+            (category, amount, memo, spent_at),
+        )
+        _db().commit()
+    return cur.lastrowid
+
+
+def list_expenses() -> list[dict]:
+    with _lock:
+        rows = _db().execute(
+            "SELECT * FROM expenses ORDER BY spent_at DESC, id DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_expense(eid: int) -> bool:
+    with _lock:
+        cur = _db().execute("DELETE FROM expenses WHERE id = ?", (eid,))
+        _db().commit()
+    return cur.rowcount > 0
+
+
+def set_reward(pid: str, ts: Optional[float]) -> None:
+    with _lock:
+        _db().execute("UPDATE participants SET reward_paid_at = ? WHERE id = ?", (ts, pid))
+        _db().commit()
+
+
+# ---------------------------------------------------------------------------
+# 전문가 사례 지급 기록 (번호별 — 중복 지급/누락 방지)
+# ---------------------------------------------------------------------------
+
+def add_expert_reward(phone: str, amount: int, memo: str, paid_at: float) -> int:
+    with _lock:
+        cur = _db().execute(
+            "INSERT INTO expert_rewards (phone, amount, memo, paid_at) VALUES (?, ?, ?, ?)",
+            (phone, amount, memo, paid_at),
+        )
+        _db().commit()
+    return cur.lastrowid
+
+
+def list_expert_rewards() -> list[dict]:
+    with _lock:
+        rows = _db().execute(
+            "SELECT * FROM expert_rewards ORDER BY paid_at DESC, id DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_expert_reward(rid: int) -> bool:
+    with _lock:
+        cur = _db().execute("DELETE FROM expert_rewards WHERE id = ?", (rid,))
+        _db().commit()
+    return cur.rowcount > 0
