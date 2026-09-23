@@ -379,7 +379,9 @@ def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
                         temperature=decoding["temperature"],
                         top_p=decoding["top_p"],
                         max_output_tokens=decoding["max_tokens"],
-                        http_options=types.HttpOptions(timeout=int(remaining * 1000)),
+                        # Google API는 최소 10초 데드라인을 요구 — remaining이 짧아도 10.5초 보장
+                        # (최악 합계 ~24초로 프런트 fetch 35초 한도 안. 2026-09-23 400 오류 수정)
+                        http_options=types.HttpOptions(timeout=max(10_500, int(remaining * 1000))),
                     ),
                 )
                 feedback = response.text
