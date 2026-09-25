@@ -31,14 +31,24 @@ from zoneinfo import ZoneInfo
 HERE = Path(__file__).resolve().parent
 KST = ZoneInfo("Asia/Seoul")
 
-# NAT 헤어핀 때문에 이 머신에서 공개 도메인 접근 불가 → 로컬 포트를 본다.
-# (앱 사망·이벤트 루프 프리즈는 잡히지만 터널/VPS 장애는 여기서 감지 못함)
-HEALTH_URL = "http://127.0.0.1:8600/api/health"
-NTFY_URL = "https://ntfy.sh"
+# --- 경로/대상 파라미터화 (환경변수로 재지정; 미설정 시 현재 머신 기본값) ---
+# 이전 시 systemd EnvironmentFile 또는 셸 env로만 바꾸면 됨. 기본값은 기존 동작 유지.
+#   WATCHDOG_HEALTH_URL  : 앱 헬스체크 URL 전체 (기본 http://127.0.0.1:8600/api/health)
+#   WATCHDOG_HEALTH_HOST / WATCHDOG_HEALTH_PORT : URL을 안 줄 때 host/port로 조립
+#   WATCHDOG_EXT_URL     : 외부 시점 체크 대상 (빈 값이면 외부 체크 건너뜀)
+#   STUDY_DB             : study.db 경로 (기본 <스크립트폴더>/backend/study.db)
+#   WATCHDOG_STATE       : 상태 파일 경로 (기본 <스크립트폴더>/watchdog_state.json)
+#   NTFY_TOPIC           : env 우선, 없으면 ~/.env 에서 읽음
+# NAT 헤어핀 때문에 이 머신에서 공개 도메인 직접 접근은 불가 → 로컬 포트를 본다.
+_HEALTH_HOST = os.environ.get("WATCHDOG_HEALTH_HOST", "127.0.0.1")
+_HEALTH_PORT = os.environ.get("WATCHDOG_HEALTH_PORT", "8600")
+HEALTH_URL = os.environ.get("WATCHDOG_HEALTH_URL", f"http://{_HEALTH_HOST}:{_HEALTH_PORT}/api/health")
+NTFY_URL = os.environ.get("WATCHDOG_NTFY_URL", "https://ntfy.sh")
 DB_PATH = Path(os.environ.get("STUDY_DB", HERE / "backend" / "study.db"))
-STATE_PATH = HERE / "watchdog_state.json"
+STATE_PATH = Path(os.environ.get("WATCHDOG_STATE", HERE / "watchdog_state.json"))
 
-EXT_URL = "https://chat.example.org/api/health"   # 외부 시점 체크 대상(공개 도메인)
+# 외부 시점 체크 대상(공개 도메인). 빈 문자열이면 외부 체크를 건너뛴다.
+EXT_URL = os.environ.get("WATCHDOG_EXT_URL", "https://chat.example.org/api/health")
 EXT_CHECK_EVERY = 10 * 60          # 외부 체크 주기(초). check-host.net 무리하지 않게
 HEALTH_FAILS_BEFORE_ALERT = 2      # 연속 실패 몇 회부터 다운으로 판단
 REMIND_EVERY_SECS = 30 * 60        # 다운 지속 리마인드 간격
@@ -54,7 +64,10 @@ def log(msg: str) -> None:
 
 
 def load_topic() -> str | None:
-    """~/.env에서 NTFY_TOPIC만 읽는다 (다른 키는 건드리지 않음)."""
+    """NTFY_TOPIC을 얻는다: 환경변수 우선, 없으면 ~/.env에서 읽는다."""
+    t = os.environ.get("NTFY_TOPIC")
+    if t:
+        return t
     env = Path.home() / ".env"
     try:
         for line in env.read_text(encoding="utf-8").splitlines():
@@ -159,6 +172,8 @@ def check_external(state: dict, local_ok: bool) -> None:
     """외부 시점 체크: NAT 헤어핀 때문에 이 머신에서 공개 도메인을 직접 볼 수 없어
     check-host.net 노드 1곳을 빌려 확인한다. 로컬은 정상인데 외부만 안 되면
     라우터 포트포워딩/DDNS/ISP 문제 (2026-09-14 아침 참여자 접속 불가 신고 계기)."""
+    if not EXT_URL:
+        return  # 외부 체크 비활성 (WATCHDOG_EXT_URL 미설정/빈 값)
     e = state.setdefault("ext", {"fails": 0, "alerted": False, "last": 0, "down_since": None})
     now = time.time()
     if not local_ok or now - e.get("last", 0) < EXT_CHECK_EVERY:

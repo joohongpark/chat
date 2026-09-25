@@ -8,7 +8,8 @@ app.py 에서는 get_rag_examples() 만 호출한다.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
+
+import httpx
 
 log = logging.getLogger(__name__)
 
@@ -18,7 +19,7 @@ log = logging.getLogger(__name__)
 INDEX_NAME = "korean_test_0807"
 
 _opensearch_client = None
-_embed_model = None
+_embed_ready = False
 
 try:
     from opensearchpy import OpenSearch
@@ -36,15 +37,23 @@ except Exception as e:
     print(f"[RAG] OpenSearch 연결 실패 — RAG 비활성: {e}")
     _opensearch_client = None
 
-try:
-    from sentence_transformers import SentenceTransformer
+# 임베딩 서버 (KURE-v1, OpenAI /v1/embeddings 호환) — 로컬 서버 하드코딩.
+# 기존 in-process 모델 로드를 HTTP 호출로 대체. 서버 출력이 색인 시점 벡터와
+# 비트 단위로 동일함을 검증함(2026-09-25). 쿼리는 챗봇 기존 동작대로 1건씩 임베딩.
+EMBED_SERVER_URL = "http://172.30.1.103:8700"
+EMBED_MODEL_NAME = "kure-v1"
+EMBED_TIMEOUT = 8.0
 
-    _model_path = str(Path(__file__).resolve().parent.parent.parent / "model" / "KURE-v1")
-    _embed_model = SentenceTransformer(_model_path, local_files_only=True)
-    print(f"[RAG] 임베딩 모델 로드 완료 (dim={_embed_model.get_sentence_embedding_dimension()})")
+try:
+    _r = httpx.get(f"{EMBED_SERVER_URL}/health", timeout=5.0)
+    _r.raise_for_status()
+    _info = _r.json()
+    _embed_ready = True
+    print(f"[RAG] 임베딩 서버 연결 완료 — {EMBED_SERVER_URL} "
+          f"(dim={_info.get('dim')}, device={_info.get('device')})")
 except Exception as e:
-    print(f"[RAG] 임베딩 모델 로드 실패 — RAG 비활성: {e}")
-    _embed_model = None
+    print(f"[RAG] 임베딩 서버 연결 실패 — RAG 비활성: {e}")
+    _embed_ready = False
 
 # ---------------------------------------------------------------------------
 # 상수
@@ -185,6 +194,21 @@ def _format_rag_examples(hits: list[dict], max_examples: int = 3) -> str:
 # 검색
 # ---------------------------------------------------------------------------
 
+def _embed_query(text: str) -> list[float]:
+    """임베딩 서버로 쿼리 1건을 임베딩한다(챗봇 기존 동작대로 1건씩).
+
+    OpenAI /v1/embeddings 규약. 실패 시 예외를 올려 get_rag_examples의
+    상위 try/except에서 빈 결과로 graceful degrade 되도록 한다.
+    """
+    resp = httpx.post(
+        f"{EMBED_SERVER_URL}/v1/embeddings",
+        json={"input": text, "model": EMBED_MODEL_NAME},
+        timeout=EMBED_TIMEOUT,
+    )
+    resp.raise_for_status()
+    return resp.json()["data"][0]["embedding"]
+
+
 def _search_hybrid(query_text: str, k: int = 10) -> list[dict]:
     """BM25 + 벡터 검색 후 결과 병합. 오류 문장만 반환."""
     _source = ["original_text", "error_signatures", "correction_pairs", "error_words", "has_error"]
@@ -206,7 +230,7 @@ def _search_hybrid(query_text: str, k: int = 10) -> list[dict]:
         },
     )
 
-    query_vec = _embed_model.encode(query_text).tolist()
+    query_vec = _embed_query(query_text)
     knn_resp = _opensearch_client.search(
         index=INDEX_NAME,
         body={
@@ -249,8 +273,8 @@ def get_rag_examples(text: str, k: int = 10, max_examples: int = 3) -> str:
 
     RAG 구성 요소가 비활성이거나 검색 중 오류 발생 시 빈 문자열을 반환한다.
     """
-    if not _opensearch_client or not _embed_model:
-        print("[RAG] 검색 건너뜀 — OpenSearch 또는 임베딩 모델 미초기화")
+    if not _opensearch_client or not _embed_ready:
+        print("[RAG] 검색 건너뜀 — OpenSearch 또는 임베딩 서버 미초기화")
         return ""
     try:
         hits = _search_hybrid(text, k=k)
