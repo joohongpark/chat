@@ -40,7 +40,7 @@ except Exception as e:
 # 임베딩 서버 (KURE-v1, OpenAI /v1/embeddings 호환) — 로컬 서버 하드코딩.
 # 기존 in-process 모델 로드를 HTTP 호출로 대체. 서버 출력이 색인 시점 벡터와
 # 비트 단위로 동일함을 검증함(2026-09-25). 쿼리는 챗봇 기존 동작대로 1건씩 임베딩.
-EMBED_SERVER_URL = "http://172.30.1.103:8700"
+EMBED_SERVER_URL = "http://172.30.1.44:8700"
 EMBED_MODEL_NAME = "kure-v1"
 EMBED_TIMEOUT = 8.0
 
