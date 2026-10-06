@@ -54,6 +54,7 @@ HEALTH_FAILS_BEFORE_ALERT = 2      # 연속 실패 몇 회부터 다운으로 �
 REMIND_EVERY_SECS = 30 * 60        # 다운 지속 리마인드 간격
 STALL_AFTER_SECS = 10 * 60         # feedback 단계 무활동 → 멈춤 의심
 STALL_REMIND_SECS = 15 * 60        # 멈춤 지속 시 재알림 간격
+STALL_MAX_AGE_SECS = 3 * 86400     # 이보다 오래 멈춘 세션은 이탈로 보고 알리지 않음(서버 자동 재개 범위와 동일)
 START_DELAY_SECS = 48 * 3600       # 등록 후 1회차 미시작 기준
 NEXT_GRACE_DAYS = 2                # 다음 회차 열린 뒤 미시작 유예(일)
 DIGEST_HOUR_KST = 10
@@ -328,6 +329,8 @@ def check_db(state: dict, first_run: bool) -> None:
                            (s["id"],)).fetchone()
         last_act = row["t"] or s["draft_at"] or s["started_at"]
         key = f"stall:{s['id']}"
+        if now - last_act > STALL_MAX_AGE_SECS:
+            continue  # 며칠째 버려진 세션(예: 9/12 이탈)은 멈춤이 아니라 이탈 — 매번 알리지 않음
         if now - last_act > STALL_AFTER_SECS:
             prev = notified.get(key)
             try:
