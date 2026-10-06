@@ -3,7 +3,7 @@
 - 서버 생존: 공개 URL(/api/health) 확인. 2회 연속 실패 시 알림, 30분마다 리마인드, 복구 알림.
 - 신규 이벤트: 참여자 등록, 사후 설문 제출(완주)을 DB에서 읽어 알림.
 - 지연자: 사후 설문 미제출 / 다음 회차 미시작 / 등록 후 1회차 미시작 — (참여자, 사유)당 1회.
-- 진행 멈춤: feedback 단계 세션이 10분 이상 무활동이면 세션당 1회 (gemma 무응답 의심).
+- 진행 멈춤: feedback 단계 세션이 10분 이상 무활동이면 알림(서버 재시도 횟수·마지막 오류 포함), 지속 시 15분마다.
 - 매일 10:00 KST 요약 1건 (watchdog 생존 확인을 겸함).
 
 앱 서버와 완전 독립: study.db를 읽기 전용(mode=ro)으로만 연다.
@@ -53,6 +53,7 @@ EXT_CHECK_EVERY = 10 * 60          # 외부 체크 주기(초). check-host.net �
 HEALTH_FAILS_BEFORE_ALERT = 2      # 연속 실패 몇 회부터 다운으로 판단
 REMIND_EVERY_SECS = 30 * 60        # 다운 지속 리마인드 간격
 STALL_AFTER_SECS = 10 * 60         # feedback 단계 무활동 → 멈춤 의심
+STALL_REMIND_SECS = 15 * 60        # 멈춤 지속 시 재알림 간격
 START_DELAY_SECS = 48 * 3600       # 등록 후 1회차 미시작 기준
 NEXT_GRACE_DAYS = 2                # 다음 회차 열린 뒤 미시작 유예(일)
 DIGEST_HOUR_KST = 10
@@ -318,6 +319,8 @@ def check_db(state: dict, first_run: bool) -> None:
             del notified[k]
 
     # --- 진행 멈춤 (feedback 단계 무활동) ---
+    # 생성은 서버 백그라운드 작업이 맡으므로(2026-10-06) 멈춤 = 상류 API 연속 실패.
+    # feedback_jobs가 있으면 시도 횟수·마지막 오류를 함께 알리고, 지속되면 15분마다 다시 알린다.
     for s in sessions:
         if s["stage"] != "feedback" or s["withdrawn"]:
             continue
@@ -326,13 +329,32 @@ def check_db(state: dict, first_run: bool) -> None:
         last_act = row["t"] or s["draft_at"] or s["started_at"]
         key = f"stall:{s['id']}"
         if now - last_act > STALL_AFTER_SECS:
-            if key not in notified:
-                total = len(json.loads(s["chunks"] or "[]"))
-                msg = (f"{mask(s['phone'])} · {s['session_no']}회차 피드백 "
-                       f"{s['next_chunk']}/{total}에서 {fmt_ago(now - last_act)}째 멈춤 — "
-                       "gemma 무응답 또는 이탈. 서버 로그 확인 필요.")
-                if notify("⚠️ 진행 멈춤 의심", msg, 4, ["warning"]):
-                    notified[key] = datetime.now(KST).isoformat(timespec="minutes")
+            prev = notified.get(key)
+            try:
+                prev_ts = datetime.fromisoformat(prev).timestamp() if prev else 0.0
+            except ValueError:
+                prev_ts = 0.0
+            if prev and now - prev_ts < STALL_REMIND_SECS:
+                continue
+            total = len(json.loads(s["chunks"] or "[]"))
+            job = None
+            try:
+                job = conn.execute("SELECT * FROM feedback_jobs WHERE session_id = ?",
+                                   (s["id"],)).fetchone()
+            except sqlite3.OperationalError:
+                pass  # 구버전 DB(표 없음)
+            msg = (f"{mask(s['phone'])} · {s['session_no']}회차 피드백 "
+                   f"{s['next_chunk']}/{total}에서 {fmt_ago(now - last_act)}째 멈춤")
+            if job:
+                err = (job["last_error"] or "").splitlines()[0][:120] if job["last_error"] else "(없음)"
+                msg += (f"\n서버가 계속 재시도 중: 연속 실패 {job['attempts']}회 / 누적 {job['total_attempts']}회"
+                        f"\n마지막 오류: {err}")
+                if job["status"] != "running":
+                    msg += f"\n작업 상태 {job['status']} — 서버 재시작 필요할 수 있음"
+            else:
+                msg += " — gemma 무응답 또는 이탈. 서버 로그 확인 필요."
+            if notify("⚠️ 진행 멈춤" + (" 지속" if prev else " 의심"), msg, 4, ["warning"]):
+                notified[key] = datetime.now(KST).isoformat(timespec="minutes")
         elif key in notified:
             del notified[key]  # 다시 움직이면 해제 (재정지 시 재알림)
 

@@ -1,6 +1,7 @@
 """학습자 실험 플랫폼 SQLite 저장 모듈 (study.db).
 
-participants / surveys / sessions / messages / tokens / settings 테이블을 관리한다.
+participants / surveys / sessions / messages / tokens / settings /
+feedback_jobs / feedback_attempts 테이블을 관리한다.
 모든 공개 함수는 threading.Lock()으로 보호된다.
 """
 
@@ -132,6 +133,33 @@ def init_db(db_path: str | Path, backup_dir: str | Path) -> None:
                 amount      INTEGER NOT NULL,
                 memo        TEXT NOT NULL DEFAULT '',
                 spent_at    REAL NOT NULL
+            )
+        """)
+        _conn.execute("""
+            CREATE TABLE IF NOT EXISTS feedback_jobs (
+                session_id      TEXT PRIMARY KEY,
+                status          TEXT NOT NULL,            -- running | done | stopped
+                attempts        INTEGER NOT NULL DEFAULT 0,  -- 연속 실패 횟수(성공 시 0)
+                total_attempts  INTEGER NOT NULL DEFAULT 0,  -- 누적 시도 횟수
+                last_error      TEXT,
+                last_attempt_at REAL,
+                created_at      REAL NOT NULL,
+                updated_at      REAL NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            )
+        """)
+        _conn.execute("""
+            CREATE TABLE IF NOT EXISTS feedback_attempts (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id  TEXT NOT NULL,
+                chunk_index INTEGER NOT NULL,
+                backend     TEXT NOT NULL,                -- openrouter | google
+                provider    TEXT,                         -- 응답한 상류 공급자(성공 시)
+                ok          INTEGER NOT NULL,
+                error       TEXT,
+                latency_ms  INTEGER NOT NULL,
+                started_at  REAL NOT NULL,
+                FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
             )
         """)
         _conn.execute("""
@@ -395,6 +423,103 @@ def set_session_chunks(sid: str, chunks: list[str]) -> None:
             (json.dumps(chunks, ensure_ascii=False), time.time(), sid),
         )
         _db().commit()
+
+
+def get_session_by_id(sid: str) -> Optional[dict]:
+    """참여자 검증 없이 세션 조회 (백그라운드 생성 작업용)."""
+    with _lock:
+        row = _db().execute("SELECT * FROM sessions WHERE id = ?", (sid,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_feedback_sessions() -> list[dict]:
+    """피드백 생성이 끝나지 않은(stage = feedback) 세션 전부 (재시작 시 재개용)."""
+    with _lock:
+        rows = _db().execute(
+            "SELECT s.* FROM sessions s JOIN participants p ON p.id = s.participant_id "
+            "WHERE s.stage = 'feedback' AND p.withdrawn = 0 ORDER BY s.draft_at ASC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def commit_chunk_feedback(sid: str, chunk_index: int, user_message: str, learner_text: str,
+                          rag_examples: str, feedback: str, provider: Optional[str]) -> bool:
+    """문장 하나의 피드백을 원자적으로 기록: chunk·feedback 메시지 추가 + next_chunk 전진 +
+    마지막 문장이면 stage를 chat으로. 세션의 next_chunk가 chunk_index와 다르면(이미 기록됨)
+    아무것도 하지 않고 False를 돌려준다 — 같은 문장이 두 번 기록되거나 건너뛰는 일을 막는다."""
+    now = time.time()
+    with _lock:
+        row = _db().execute(
+            "SELECT next_chunk, chunks, stage FROM sessions WHERE id = ?", (sid,)
+        ).fetchone()
+        if not row or row["stage"] != "feedback" or row["next_chunk"] != chunk_index:
+            return False
+        total = len(json.loads(row["chunks"] or "[]"))
+        _db().execute(
+            "INSERT INTO messages (session_id, role, kind, learner_text, rag_examples, text, created_at, provider) "
+            "VALUES (?, 'user', 'chunk', ?, ?, ?, ?, NULL)",
+            (sid, learner_text, rag_examples or "", user_message, now),
+        )
+        _db().execute(
+            "INSERT INTO messages (session_id, role, kind, learner_text, rag_examples, text, created_at, provider) "
+            "VALUES (?, 'model', 'feedback', NULL, '', ?, ?, ?)",
+            (sid, feedback, now, provider),
+        )
+        nxt = chunk_index + 1
+        if nxt >= total:
+            _db().execute("UPDATE sessions SET next_chunk = ?, stage = 'chat' WHERE id = ?", (nxt, sid))
+        else:
+            _db().execute("UPDATE sessions SET next_chunk = ? WHERE id = ?", (nxt, sid))
+        _db().commit()
+    return True
+
+
+def get_feedback_job(sid: str) -> Optional[dict]:
+    with _lock:
+        row = _db().execute("SELECT * FROM feedback_jobs WHERE session_id = ?", (sid,)).fetchone()
+    return dict(row) if row else None
+
+
+def upsert_feedback_job(sid: str, status: str, *, attempts: Optional[int] = None,
+                        total_attempts_add: int = 0, last_error: Optional[str] = "__keep__",
+                        touch_attempt: bool = False) -> None:
+    """작업 상태 갱신. last_error 기본값은 유지(변경 안 함), None을 넘기면 지운다."""
+    now = time.time()
+    with _lock:
+        _db().execute(
+            "INSERT INTO feedback_jobs (session_id, status, created_at, updated_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(session_id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at",
+            (sid, status, now, now),
+        )
+        if attempts is not None:
+            _db().execute("UPDATE feedback_jobs SET attempts = ? WHERE session_id = ?", (attempts, sid))
+        if total_attempts_add:
+            _db().execute("UPDATE feedback_jobs SET total_attempts = total_attempts + ? WHERE session_id = ?",
+                          (total_attempts_add, sid))
+        if last_error != "__keep__":
+            _db().execute("UPDATE feedback_jobs SET last_error = ? WHERE session_id = ?", (last_error, sid))
+        if touch_attempt:
+            _db().execute("UPDATE feedback_jobs SET last_attempt_at = ? WHERE session_id = ?", (now, sid))
+        _db().commit()
+
+
+def add_feedback_attempt(sid: str, chunk_index: int, backend: str, provider: Optional[str],
+                         ok: bool, error: Optional[str], latency_ms: int, started_at: float) -> None:
+    with _lock:
+        _db().execute(
+            "INSERT INTO feedback_attempts (session_id, chunk_index, backend, provider, ok, error, latency_ms, started_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (sid, chunk_index, backend, provider, int(ok), (error or None) and error[:300], latency_ms, started_at),
+        )
+        _db().commit()
+
+
+def list_feedback_attempts(sid: str) -> list[dict]:
+    with _lock:
+        rows = _db().execute(
+            "SELECT * FROM feedback_attempts WHERE session_id = ? ORDER BY id ASC", (sid,)
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def advance_chunk(sid: str) -> None:

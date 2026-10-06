@@ -231,8 +231,8 @@ export default function Admin() {
             ["post_deadline_hours", "사후 설문 마감(시간)"],
             ["draft_min_chars", "초고 '짧음' 안내 기준(글자)"],
             ["draft_max_chars", "초고 '긺' 안내 기준(글자)"],
-            ["feedback_timeout_secs", "피드백 API 제한(초)"],
-            ["feedback_budget_secs", "피드백 재시도 예산(초)"],
+            ["feedback_timeout_secs", "피드백 API 호출 1회 제한(초, 서버가 실패 시 계속 재시도)"],
+            ["feedback_budget_secs", "(미사용) 구 프런트 재시도 예산(초)"],
           ].map(([key, label]) => (
             <label key={key} className="text-sm">
               <span className="text-stone-500">{label}</span>

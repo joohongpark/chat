@@ -3,9 +3,10 @@
 동의 → 배경 정보 + 사전 설문 → 쓰기 활동 3회(초고 → 피드백 → 자유 질문 → 수정고)
 → 사후 설문의 참여자 여정과 관리자 대시보드 API를 제공한다.
 
-피드백 파이프라인(RAG 검색 → 프롬프트 템플릿 → Gemini 호출)은
+피드백 파이프라인(RAG 검색 → 프롬프트 템플릿 → 모델 호출)은
 chatbot/app.py의 로직을 그대로 이식했으며, rag.py와 프롬프트.json은
 원본의 바이트 동일 복사본이다. 모델명만 설정(model_name)으로 뺐다.
+생성 실행은 feedback_worker.py(세션당 백그라운드 스레드, 무기한 재시도)가 맡는다.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 import db
-from rag import get_rag_examples
+import feedback_worker as fw
 
 KST = ZoneInfo("Asia/Seoul")
 SESSION_COUNT = 3
@@ -291,115 +292,11 @@ def split_sentences(text: str) -> list[str]:
     return chunks
 
 
-def _call_openrouter(msgs: list[dict], use_system: bool, model_name: str, timeout: float) -> tuple[str, str]:
-    """OpenRouter로 동일 모델(google/<model_name>) 호출. (text, 공급자 라벨) 반환.
-
-    bf16 공급자를 우선 시도하되(3장 분석과의 출력 정합), 해당 공급자가 죽어 있으면
-    OpenRouter가 나머지 풀에서 살아있는 공급자로 자동 우회하게 한다(allow_fallbacks).
-    2026-09-22 Venice 장애로 확인: 강제 필터(quantizations)는 풀을 좁혀 우회를 막고,
-    양자화 라벨 자체도 유동적이라 응답별 실제 공급자를 기록하는 쪽이 연구 방어에 낫다."""
-    body = {
-        "model": f"google/{model_name}",
-        "messages": ([{"role": "system", "content": system_instruction}] if use_system else [])
-        + [{"role": "assistant" if m["role"] == "model" else "user", "content": m["text"]} for m in msgs],
-        "temperature": decoding["temperature"],
-        "top_p": decoding["top_p"],
-        "max_tokens": decoding["max_tokens"],
-        "provider": {"order": ["crusoe", "novita"], "allow_fallbacks": True},
-    }
-    r = httpx.post("https://openrouter.ai/api/v1/chat/completions",
-                   headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
-                   json=body, timeout=timeout)
-    r.raise_for_status()
-    data = r.json()
-    if "error" in data:  # OpenRouter는 일부 오류를 200 본문으로 반환
-        raise ValueError(str(data["error"])[:200])
-    text = (data["choices"][0]["message"]["content"] or "").strip()
-    if not text:
-        raise ValueError("빈 응답")
-    upstream = data.get("provider") or "unknown"
-    print(f"[FEEDBACK] openrouter 경유 provider={upstream}")
-    return text, f"openrouter:{upstream}"
-
-
-def generate_feedback(session_id: str, learner_text: str, topic_ko: str) -> str:
-    if not client and not OPENROUTER_API_KEY:
-        raise HTTPException(status_code=500, detail="피드백 API 키가 설정되지 않았습니다.")
-
-    rag_examples = get_rag_examples(learner_text)
-    user_message = (
-        user_template
-        .replace("{{learner_text}}", learner_text)
-        .replace("{{rag_examples}}", rag_examples)
-        .replace("{{task_topic}}", topic_ko or "(없음)")
-    )
-
-    # 이전 대화 이력: 챗봇에 실제로 오간 턴(chunk/feedback)만, 최근 MAX_TURNS_CONTEXT 턴
-    turns = [m for m in db.get_messages(session_id) if m["kind"] in ("chunk", "feedback")]
-    history = turns[-MAX_TURNS_CONTEXT:]
-    msgs = [{"role": t["role"], "text": t["text"]} for t in history]
-    msgs.append({"role": "user", "text": user_message})
-
-    s = settings_dict()
-    model_name = s["model_name"]
-    print(f"[FEEDBACK] session={session_id} model={model_name} history={len(history)} text={learner_text!r}")
-
-    # Gemma 계열은 system instruction 미지원: 같은 시스템 프롬프트를
-    # 대화의 첫 user 메시지 앞에 접어 넣어 전달한다 (내용 불변, 전달 방식만 다름)
-    use_system = not model_name.lower().startswith("gemma")
-    if not use_system and msgs:
-        msgs[0] = {"role": msgs[0]["role"], "text": system_instruction + "\n\n" + msgs[0]["text"]}
-
-    # 백엔드당 1회 시도, 전체 예산 = feedback_timeout_secs (프런트 fetch 35초보다 짧게 유지).
-    # OpenRouter(기본) 실패 시 남은 예산 안에서 Google API로 폴백.
-    # 재시도·대기 안내·포기 판단은 프런트가 담당한다.
-    total = s["feedback_timeout_secs"]
-    t0 = time.monotonic()
-    feedback: Optional[str] = None
-    provider: Optional[str] = None
-
-    if OPENROUTER_API_KEY:
-        try:
-            feedback, provider = _call_openrouter(msgs, use_system, model_name,
-                                                  timeout=max(5.0, total * 0.65))
-        except Exception as e:
-            print(f"[FEEDBACK ERROR] openrouter: {e}")
-
-    if feedback is None and client:
-        remaining = total - (time.monotonic() - t0)
-        if remaining >= 3:
-            try:
-                contents = [types.Content(role=m["role"], parts=[types.Part(text=m["text"])])
-                            for m in msgs]
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction if use_system else None,
-                        temperature=decoding["temperature"],
-                        top_p=decoding["top_p"],
-                        max_output_tokens=decoding["max_tokens"],
-                        # Google API는 최소 10초 데드라인을 요구 — remaining이 짧아도 10.5초 보장
-                        # (최악 합계 ~24초로 프런트 fetch 35초 한도 안. 2026-09-23 400 오류 수정)
-                        http_options=types.HttpOptions(timeout=max(10_500, int(remaining * 1000))),
-                    ),
-                )
-                feedback = response.text
-                if not feedback:
-                    raise ValueError("빈 응답")
-                provider = "google"
-                print("[FEEDBACK] google 폴백 사용")
-            except Exception as e:
-                print(f"[FEEDBACK ERROR] google: {e}")
-
-    if feedback is None:
-        raise HTTPException(status_code=503,
-                            detail={"message": "피드백 생성이 지연되고 있습니다.", "retryable": True})
-
-    db.append_message(session_id, role="user", kind="chunk", text=user_message,
-                      learner_text=learner_text, rag_examples=rag_examples)
-    db.append_message(session_id, role="model", kind="feedback", text=feedback, provider=provider)
-    return feedback
+# 피드백 생성은 feedback_worker가 백그라운드에서 수행한다(세션당 스레드, 실패 시 무기한 재시도).
+# 여기서는 설정만 주입한다. 프롬프트·RAG·디코딩은 이전과 동일하게 전달된다.
+fw.init(openrouter_key=OPENROUTER_API_KEY, google_client=client, genai_types=types,
+        system_instruction=system_instruction, user_template=user_template, decoding=decoding,
+        topics=TOPICS, settings_fn=settings_dict, max_turns=MAX_TURNS_CONTEXT)
 
 
 # ---------------------------------------------------------------------------
@@ -569,10 +466,13 @@ async def session_detail(sid: str, authorization: Optional[str] = Header(default
     ]
     s = settings_dict()
     chunks = json.loads(sess["chunks"]) if sess["chunks"] else []
+    if sess["stage"] == "feedback":
+        fw.ensure_job(sid)  # 참여자가 돌아왔는데 작업이 없으면(재시작 직후 등) 재개
     return {
         "id": sid, "session_no": sess["session_no"], "stage": sess["stage"],
         "topic": topic, "messages": msgs,
         "chunks_total": len(chunks), "next_chunk": sess["next_chunk"],
+        "generation": fw.job_info(sid) if sess["stage"] == "feedback" else None,
         "draft_min_chars": s["draft_min_chars"], "draft_max_chars": s["draft_max_chars"],
     }
 
@@ -580,7 +480,7 @@ async def session_detail(sid: str, authorization: Optional[str] = Header(default
 @app.post("/api/session/{sid}/draft")
 async def session_draft(sid: str, req: TextRequest, authorization: Optional[str] = Header(default=None)):
     """초고 제출: 문장 단위로 분리해 저장하고 stage를 feedback으로 전환.
-    실제 피드백 생성은 /feedback-next를 문장 수만큼 호출하며 진행된다."""
+    피드백 생성은 서버 백그라운드 작업이 맡고, 프런트는 GET /api/session/{sid}로 진행을 읽는다."""
     p = require_participant(authorization)
     sess = db.get_session(sid, p["id"])
     if not sess:
@@ -593,12 +493,15 @@ async def session_draft(sid: str, req: TextRequest, authorization: Optional[str]
     chunks = split_sentences(text)
     db.append_message(sid, role="user", kind="draft", text=text, learner_text=text)
     db.set_session_chunks(sid, chunks)
+    fw.ensure_job(sid)  # 서버가 백그라운드에서 문장별 피드백을 끝까지 생성
     return {"chunks_total": len(chunks)}
 
 
 @app.post("/api/session/{sid}/feedback-next")
 def session_feedback_next(sid: str, authorization: Optional[str] = Header(default=None)):
-    """다음 문장 하나에 대한 피드백을 생성. 마지막 문장이 끝나면 stage가 chat(검토)이 된다."""
+    """(구형 프런트 호환) 생성은 백그라운드 작업이 하므로 여기서는 작업을 보장하고
+    다음 문장 피드백이 기록될 때까지 최대 20초 기다렸다가 그 결과를 돌려준다.
+    아직이면 pending=True — 호출부는 그냥 다시 부르면 된다(실패가 아님)."""
     p = require_participant(authorization)
     sess = db.get_session(sid, p["id"])
     if not sess:
@@ -610,14 +513,15 @@ def session_feedback_next(sid: str, authorization: Optional[str] = Header(defaul
     if idx >= len(chunks):
         db.set_session_stage(sid, "chat")
         return {"done": True, "index": idx, "total": len(chunks)}
-    topic = next(t for t in TOPICS if t["id"] == sess["topic_id"])
-    feedback = generate_feedback(sid, chunks[idx], topic["title"]["ko"])
-    db.advance_chunk(sid)
-    done = idx + 1 >= len(chunks)
-    if done:
-        db.set_session_stage(sid, "chat")
-    return {"done": done, "index": idx, "total": len(chunks),
-            "sentence": chunks[idx], "feedback": feedback}
+    fw.ensure_job(sid)
+    after = fw.wait_progress(sid, idx, timeout=20.0) or sess
+    if after["stage"] == "feedback" and after["next_chunk"] == idx:
+        return {"done": False, "index": idx, "total": len(chunks), "pending": True}
+    fb = [m for m in db.get_messages(sid) if m["kind"] == "feedback"]
+    new_idx = after["next_chunk"] - 1
+    return {"done": after["stage"] != "feedback", "index": new_idx, "total": len(chunks),
+            "sentence": chunks[new_idx] if 0 <= new_idx < len(chunks) else None,
+            "feedback": fb[-1]["text"] if fb else None}
 
 
 @app.post("/api/session/{sid}/revision")
@@ -768,10 +672,18 @@ async def admin_participant(pid: str, authorization: Optional[str] = Header(defa
     sessions = []
     for s in db.list_sessions(pid):
         topic = next(t for t in TOPICS if t["id"] == s["topic_id"])
+        attempts = db.list_feedback_attempts(s["id"])
+        gen = fw.job_info(s["id"])
+        if gen:
+            gen["last_attempt_at"] = kst_iso(gen["last_attempt_at"])
+            gen["updated_at"] = kst_iso(gen["updated_at"])
         sessions.append({
             "session_no": s["session_no"], "stage": s["stage"],
             "topic": topic["title"]["ko"],
             "started_at": kst_iso(s["started_at"]), "completed_at": kst_iso(s["completed_at"]),
+            "generation": gen,
+            "attempts": {"ok": sum(1 for a in attempts if a["ok"]),
+                         "failed": sum(1 for a in attempts if not a["ok"])},
             "messages": [
                 {"role": m["role"], "kind": m["kind"],
                  "text": m["learner_text"] if m["role"] == "user" and m["learner_text"] else m["text"],
@@ -1146,6 +1058,12 @@ async def daily_backup_loop():
 @app.on_event("startup")
 async def on_startup():
     asyncio.create_task(daily_backup_loop())
+    await asyncio.to_thread(fw.resume_all)  # 재시작 전 미완료였던 피드백 생성 재개
+
+
+@app.on_event("shutdown")
+async def on_shutdown():
+    fw.shutdown()
 
 
 # ---------------------------------------------------------------------------
