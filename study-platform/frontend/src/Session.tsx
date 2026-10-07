@@ -31,6 +31,7 @@ export default function Session({
   const [progress, setProgress] = useState<{ cur: number; total: number } | null>(null);
   const [err, setErr] = useState("");
   const [softWarn, setSoftWarn] = useState<null | "short" | "long">(null);
+  const [revWarn, setRevWarn] = useState(false);   // 다시 쓴 글이 너무 짧음 — 실수 제출 방지 확인창
   const [revising, setRevising] = useState(false);
   const [revision, setRevision] = useState("");
   const [doneState, setDoneState] = useState<State | null>(null);
@@ -156,9 +157,19 @@ export default function Session({
     }
   };
 
-  const sendRevision = async () => {
+  const sendRevision = async (force = false) => {
     const text = revision.trim();
     if (!text) return;
+    if (!force) {
+      // 실수로 [내기]를 누른 경우 방지(2026-10-07 참여자가 17자 입력 중 제출됨):
+      // 초고 하한 미만이거나 초고 길이의 60% 미만이면 한 번 확인한다.
+      const draftLen = items.find((m) => m.kind === "draft")?.text.trim().length ?? 0;
+      if (text.length < data.draft_min_chars || (draftLen > 0 && text.length < draftLen * 0.6)) {
+        setRevWarn(true);
+        return;
+      }
+    }
+    setRevWarn(false);
     setErr("");
     setThinking(true);
     try {
@@ -264,11 +275,31 @@ export default function Session({
                 ? t({ ko: "닫기", en: "Hide" })
                 : t({ ko: "고칠 곳 보기 👀", en: "See feedback 👀" })}
             </Button>
-            <Button small disabled={thinking || !revision.trim()} onClick={sendRevision}>
+            <Button small disabled={thinking || !revision.trim()} onClick={() => sendRevision()}>
               {thinking ? t({ ko: "내는 중…", en: "Sending…" }) : t({ ko: "다 썼어요! 내기 ✅", en: "Done! Submit ✅" })}
             </Button>
           </div>
         </Card>
+
+        {revWarn && (
+          <Modal onClose={() => setRevWarn(false)}>
+            <p className="text-lg font-bold">{t({ ko: "아직 다 안 쓴 것 같아요 🤏", en: "It looks unfinished 🤏" })}</p>
+            <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
+              {both({
+                ko: "다시 쓴 글이 처음 글보다 많이 짧아요. 더 쓰고 싶으면 [더 쓰기]를, 이대로 내고 싶으면 [그대로 내기]를 눌러 주세요.",
+                en: "Your new text is much shorter than your first one. Press [Keep writing] to continue, or [Submit anyway] to send it as it is.",
+              })}
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => setRevWarn(false)}>
+                {t({ ko: "더 쓰기", en: "Keep writing" })}
+              </Button>
+              <Button onClick={() => sendRevision(true)}>
+                {t({ ko: "그대로 내기", en: "Submit anyway" })}
+              </Button>
+            </div>
+          </Modal>
+        )}
       </div>
     );
   }
