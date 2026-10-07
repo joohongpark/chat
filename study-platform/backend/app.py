@@ -1074,9 +1074,12 @@ DIST = BASE.parent / "frontend" / "dist"
 if DIST.exists():
     # 정적 파일은 아래 캐치올이 전부 서빙한다 (/app/, /expert/ 포함).
     # 주의: 빌드 산출물은 /app/ 아래로 나온다 — 리버스 프록시가 /assets를 가로채는 문제 회피.
+    # index.html은 캐시 금지: 배포 후 브라우저가 옛 index.html을 재사용해 사라진 번들을
+    # 요청하면 빈 화면이 된다(2026-10-07 /admin 안 열림). 해시가 붙은 /app/* 자산은 길게 캐시.
     @app.get("/{path:path}")
     async def spa(path: str):
         candidate = DIST / path
         if path and candidate.is_file():
-            return FileResponse(str(candidate))
-        return FileResponse(str(DIST / "index.html"))
+            cache = "public, max-age=31536000, immutable" if path.startswith("app/") else "no-cache"
+            return FileResponse(str(candidate), headers={"Cache-Control": cache})
+        return FileResponse(str(DIST / "index.html"), headers={"Cache-Control": "no-cache"})
