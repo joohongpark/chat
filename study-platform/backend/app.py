@@ -280,6 +280,14 @@ def participant_state(p: dict) -> dict:
 # 피드백 파이프라인 (chatbot/app.py의 chat 핸들러 로직 그대로)
 # ---------------------------------------------------------------------------
 
+def lacks_korean(text: str) -> bool:
+    """한국어 없는 글 차단(2026-10-25 영어 초고 2건). 프런트와 같은 규칙:
+    한글(음절·자모)이 없거나 로마자가 한글보다 많으면 True. 이름 몇 단어는 통과."""
+    ko = len(re.findall(r"[가-힣ㄱ-ㅎㅏ-ㅣ]", text))
+    latin = len(re.findall(r"[A-Za-z]", text))
+    return ko == 0 or latin > ko
+
+
 def split_sentences(text: str) -> list[str]:
     """초고를 문장 단위로 느슨하게 분리(마침표/물음표/느낌표/줄바꿈 기준).
     분리가 안 된 덩어리는 그대로 한 번에 챗봇에 전달된다(부드러운 실패)."""
@@ -490,6 +498,8 @@ async def session_draft(sid: str, req: TextRequest, authorization: Optional[str]
     text = req.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="글을 입력해 주세요.")
+    if lacks_korean(text):
+        raise HTTPException(status_code=422, detail="한국어로 써 주세요. / Please write in Korean.")
     chunks = split_sentences(text)
     db.append_message(sid, role="user", kind="draft", text=text, learner_text=text)
     db.set_session_chunks(sid, chunks)
@@ -535,6 +545,8 @@ async def session_revision(sid: str, req: TextRequest, authorization: Optional[s
     text = req.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="고쳐 쓴 글을 입력해 주세요.")
+    if lacks_korean(text):
+        raise HTTPException(status_code=422, detail="한국어로 써 주세요. / Please write in Korean.")
     # 수정고에는 재피드백 없음 (설계 확정): 저장 후 고정 격려 문구로 종료
     db.append_message(sid, role="user", kind="revision", text=text, learner_text=text)
     db.append_message(sid, role="model", kind="notice", text="revision_done")

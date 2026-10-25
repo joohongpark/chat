@@ -11,6 +11,14 @@ interface Item {
   num?: number;          // feedback일 때 문장 번호
 }
 
+// 한국어가 없는 제출 차단(2026-10-25 영어 초고 2건): 한글이 하나도 없거나
+// 로마자가 한글보다 많으면 막는다. 이름·고유명사 몇 단어는 통과한다. 백엔드도 같은 규칙으로 422.
+const lacksKorean = (s: string) => {
+  const ko = (s.match(/[가-힣ㄱ-ㅎㅏ-ㅣ]/g) ?? []).length;
+  const latin = (s.match(/[A-Za-z]/g) ?? []).length;
+  return ko === 0 || latin > ko;
+};
+
 export default function Session({
   sessionId, content, state, onExit,
 }: { sessionId: string; content: Content; state: State; onExit: () => Promise<void> }) {
@@ -31,7 +39,8 @@ export default function Session({
   const [progress, setProgress] = useState<{ cur: number; total: number } | null>(null);
   const [err, setErr] = useState("");
   const [softWarn, setSoftWarn] = useState<null | "short" | "long">(null);
-  const [revWarn, setRevWarn] = useState(false);   // 다시 쓴 글이 너무 짧음 — 실수 제출 방지 확인창
+  const [revWarn, setRevWarn] = useState(false);
+  const [langWarn, setLangWarn] = useState(false); // 한국어 없는 글 — [그대로 보내기] 없이 막는다   // 다시 쓴 글이 너무 짧음 — 실수 제출 방지 확인창
   const [revising, setRevising] = useState(false);
   const [revision, setRevision] = useState("");
   const [doneState, setDoneState] = useState<State | null>(null);
@@ -134,6 +143,7 @@ export default function Session({
   const sendDraft = async (force = false) => {
     const text = input.trim();
     if (!text) return;
+    if (lacksKorean(text)) return setLangWarn(true);
     if (!force) {
       if (text.length < data.draft_min_chars) return setSoftWarn("short");
       if (text.length > data.draft_max_chars) return setSoftWarn("long");
@@ -160,6 +170,7 @@ export default function Session({
   const sendRevision = async (force = false) => {
     const text = revision.trim();
     if (!text) return;
+    if (lacksKorean(text)) return setLangWarn(true);
     if (!force) {
       // 실수로 [내기]를 누른 경우 방지(2026-10-07 참여자가 17자 입력 중 제출됨):
       // 초고 하한 미만이거나 초고 길이의 60% 미만이면 한 번 확인한다.
@@ -225,6 +236,22 @@ export default function Session({
       </div>
     );
   };
+
+  // 한국어 없는 글 안내창: 초고·다시 쓰기 화면 공용. 보내기 버튼 없음.
+  const langModal = langWarn && (
+    <Modal onClose={() => setLangWarn(false)}>
+      <p className="text-lg font-bold">{t({ ko: "한국어로 써 주세요 🇰🇷", en: "Please write in Korean 🇰🇷" })}</p>
+      <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
+        {both({
+          ko: "이 연구는 한국어로 쓴 글만 받아요. 짧아도, 틀려도 괜찮아요. 한국어로 5~6문장을 써 주세요.",
+          en: "This study only accepts writing in Korean. Short and imperfect is fine. Please write 5-6 sentences in Korean.",
+        })}
+      </p>
+      <div className="mt-4">
+        <Button onClick={() => setLangWarn(false)}>{t({ ko: "한국어로 쓸게요", en: "OK, I'll write in Korean" })}</Button>
+      </div>
+    </Modal>
+  );
 
   // ---------- 다시 쓰기 화면 ('다시 써요' 장치: 피드백을 숨기고 처음부터 다시 쓴다) ----------
   if (revising && !celebrate) {
@@ -300,6 +327,7 @@ export default function Session({
             </div>
           </Modal>
         )}
+        {langModal}
       </div>
     );
   }
@@ -503,6 +531,7 @@ export default function Session({
           </div>
         </Modal>
       )}
+      {langModal}
     </div>
   );
 }
