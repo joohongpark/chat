@@ -84,12 +84,6 @@ export default function Home({
           </button>
         </p>
       </Card>
-      <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-stone-800">
-        {t({
-          ko: "📢 이 연구와 관계없는 안내예요. 몽골인 한국어 학습자(TOPIK 2급~6급)를 찾는 다른 연구가 있어요. 실험을 완료하면 15,000원을 드려요. 관심이 있으면 연락해 보세요. (카카오톡: melon132 / 메일: contact@example.org)",
-          en: "📢 This notice is not related to this study. Another study is looking for Mongolian learners of Korean (TOPIK level 2\u20136). You will receive 15,000 KRW for completing it. If you are interested, please contact: KakaoTalk melon132 / email: contact@example.org",
-        })}
-      </p>
       </>
     );
   }
