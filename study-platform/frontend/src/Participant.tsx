@@ -224,8 +224,8 @@ export default function Participant({ content }: { content: Content }) {
         </h2>
         <p className="mt-2 text-[15px] text-stone-600">
           {t({
-            ko: "지금은 새로운 참여를 받지 않습니다. 관심을 가져 주셔서 감사합니다!",
-            en: "We are not accepting new participants at the moment. Thank you for your interest!",
+            ko: "신규 참여 모집은 마감되었습니다. 이미 등록한 참여자는 '이미 참여하고 있어요'로 들어가 계속 활동할 수 있어요. 관심을 가져 주셔서 감사합니다!",
+            en: "We are no longer accepting new participants. If you have already registered, you can continue through 'I'm already participating'. Thank you for your interest!",
           })}
         </p>
       </Card>
