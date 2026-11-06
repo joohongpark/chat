@@ -203,7 +203,35 @@ def settings_dict() -> dict:
         "expert_code": s.get("expert_code", ""),
         "feedback_timeout_secs": int(s.get("feedback_timeout_secs", "30")),
         "feedback_budget_secs": int(s.get("feedback_budget_secs", "180")),
+        "study_deadline": s.get("study_deadline", "2026-11-07"),
     }
+
+
+def study_deadline_ts(s: dict) -> Optional[float]:
+    """settings.study_deadline(YYYY-MM-DD, KST)의 그날 24:00 시각. 비어 있으면 None."""
+    v = (s.get("study_deadline") or "").strip()
+    if not v:
+        return None
+    try:
+        d = datetime.strptime(v, "%Y-%m-%d").date() + timedelta(days=1)
+    except ValueError:
+        return None
+    return datetime(d.year, d.month, d.day, tzinfo=KST).timestamp()
+
+
+def cannot_finish_by_deadline(step: str, remaining: int, next_open_ts: Optional[float],
+                              s: dict, now: float) -> bool:
+    """남은 쓰기 활동을 최소 간격 규칙대로 가장 빨리 해도 마감일을 넘기면 True."""
+    deadline = study_deadline_ts(s)
+    if deadline is None or remaining <= 0 or step not in ("session", "session_ready", "session_locked"):
+        return False
+    first = now if step in ("session", "session_ready") else max(now, next_open_ts or now)
+    if first >= deadline:
+        return True
+    last_open = first
+    for _ in range(remaining - 1):
+        last_open = next_session_open_at(last_open, s["min_gap_days"])
+    return last_open >= deadline  # 마감일 24:00에 열리는 활동은 마감 안에 못 마침
 
 
 def next_session_open_at(last_completed_ts: float, gap_days: int) -> float:
@@ -253,6 +281,11 @@ def participant_state(p: dict) -> dict:
                 next_open_ts = None
         else:
             step = "session_ready"
+
+    # 마감일(study_deadline)까지 남은 활동을 다 마칠 수 없으면 참여 종료
+    if cannot_finish_by_deadline(step, SESSION_COUNT - len(done_sessions), next_open_ts, s, now):
+        step = "closed"
+        next_open_ts = None
 
     next_no = len(done_sessions) + 1
     return {

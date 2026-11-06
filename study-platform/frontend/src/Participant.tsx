@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, post, getToken, setToken, useLang, useT, State, Content, ApiError, formatPhone } from "./lib";
-import { Button, Card, Spinner, ErrorNote } from "./ui";
+import { Button, Card, Spinner, ErrorNote, Modal } from "./ui";
 import Consent from "./Consent";
 import Background from "./Background";
 import Survey from "./Survey";
@@ -19,6 +19,17 @@ export default function Participant({ content }: { content: Content }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
+  // 마감 안내: 아직 끝나지 않은 참여자가 들어올 때 한 번(탭 세션당) 보여 준다
+  const [deadlineNotice, setDeadlineNotice] = useState(false);
+  const maybeDeadlineNotice = (st: State) => {
+    let seen = false;
+    try { seen = sessionStorage.getItem("sp_deadline_seen") === "1"; } catch {}
+    if (st.step !== "done" && st.step !== "closed" && !seen) setDeadlineNotice(true);
+  };
+  const dismissDeadlineNotice = () => {
+    try { sessionStorage.setItem("sp_deadline_seen", "1"); } catch {}
+    setDeadlineNotice(false);
+  };
 
   useEffect(() => {
     if (!getToken()) {
@@ -29,6 +40,7 @@ export default function Participant({ content }: { content: Content }) {
       .then((r) => {
         setState(r.state);
         setPhase("app");
+        maybeDeadlineNotice(r.state);
       })
       .catch(() => {
         setToken(null);
@@ -45,6 +57,7 @@ export default function Participant({ content }: { content: Content }) {
         setToken(r.token);
         setState(r.state);
         setPhase("app");
+        maybeDeadlineNotice(r.state);
       } else {
         setErr(t({
           ko: "등록되지 않은 번호예요. 번호를 다시 확인해 주세요.",
@@ -247,6 +260,26 @@ export default function Participant({ content }: { content: Content }) {
       );
     } else if (state.step === "background") {
       body = <Background content={content} onDone={refresh} />;
+    } else if (state.step === "closed") {
+      body = (
+        <Card className="p-8 text-center">
+          <div className="text-3xl">🙏</div>
+          <h2 className="mt-3 text-lg font-bold">
+            {t({ ko: "연구 참여가 마무리되었어요", en: "Your participation has ended" })}
+          </h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
+            {t({
+              ko: "연구 일정상 참여는 11월 7일(토)까지만 진행돼요. 쓰기 활동 사이에는 2일 간격이 필요해서 남은 활동을 그 전까지 모두 마칠 수 없어, 참여가 여기서 마무리됩니다. 지금까지 참여해 주셔서 진심으로 감사합니다.",
+              en: "Because of the research schedule, the study runs only until Saturday, November 7. Writing sessions must be at least two days apart, so the remaining sessions cannot be completed by then, and your participation ends here. Thank you so much for taking part.",
+            })}
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-stone-400">
+            {lang === "ko"
+              ? "Because of the research schedule, the study runs only until Saturday, November 7. Writing sessions must be at least two days apart, so the remaining sessions cannot be completed by then, and your participation ends here. Thank you so much for taking part."
+              : "연구 일정상 참여는 11월 7일(토)까지만 진행돼요. 쓰기 활동 사이에는 2일 간격이 필요해서 남은 활동을 그 전까지 모두 마칠 수 없어, 참여가 여기서 마무리됩니다. 지금까지 참여해 주셔서 진심으로 감사합니다."}
+          </p>
+        </Card>
+      );
     } else if (state.step === "ineligible") {
       body = (
         <Card className="p-8 text-center">
@@ -285,9 +318,31 @@ export default function Participant({ content }: { content: Content }) {
     }
   }
 
+  const deadlineModal = deadlineNotice && phase === "app" && (
+    <Modal onClose={dismissDeadlineNotice}>
+      <p className="text-lg font-bold">
+        {t({ ko: "11월 7일(토) 자정까지 모두 마무리해 주세요 ⏰", en: "Please finish everything by Sat, Nov 7 (midnight) ⏰" })}
+      </p>
+      <p className="mt-2 text-[15px] leading-relaxed text-stone-600">
+        {lang === "ko"
+          ? "연구 일정 때문에 참여는 11월 7일(토) 밤 12시에 마감돼요. 남은 쓰기 활동과 사후 설문을 그 전까지 모두 마무리해 주세요. 마감 뒤에 완료한 활동은 보상을 드리기 어려워요. 끝까지 함께해 주셔서 감사합니다 🙏"
+          : "Because of the research schedule, the study closes at midnight on Saturday, November 7. Please complete your remaining writing session(s) and the post-survey before then. Activities completed after the deadline may not be eligible for the reward. Thank you for staying with us 🙏"}
+        <span className="mt-1 block text-xs opacity-70">
+          {lang === "ko"
+            ? "Because of the research schedule, the study closes at midnight on Saturday, November 7. Please complete your remaining writing session(s) and the post-survey before then. Activities completed after the deadline may not be eligible for the reward. Thank you for staying with us 🙏"
+            : "연구 일정 때문에 참여는 11월 7일(토) 밤 12시에 마감돼요. 남은 쓰기 활동과 사후 설문을 그 전까지 모두 마무리해 주세요. 마감 뒤에 완료한 활동은 보상을 드리기 어려워요. 끝까지 함께해 주셔서 감사합니다 🙏"}
+        </span>
+      </p>
+      <div className="mt-4">
+        <Button onClick={dismissDeadlineNotice}>{t({ ko: "네, 알겠어요", en: "OK, got it" })}</Button>
+      </div>
+    </Modal>
+  );
+
   return (
     <div className="min-h-screen">
       {header}
+      {deadlineModal}
       <main className="mx-auto max-w-xl px-4 py-6">{body}</main>
       <footer className="mx-auto max-w-xl px-4 pb-10 pt-2">
         <div className="space-y-0.5 border-t border-stone-200 pt-4 text-[11px] leading-relaxed text-stone-400">
