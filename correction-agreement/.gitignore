@@ -1,0 +1,9 @@
+# 판정 DB와 백업, 말뭉치에서 만든 자료, 인증 서명 키는 올리지 않는다
+*.db
+*.db-shm
+*.db-wal
+*.parquet
+*.csv
+reference_cache*.json
+auth_secret
+__pycache__/

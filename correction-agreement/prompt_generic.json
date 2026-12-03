@@ -1,0 +1,16 @@
+{
+  "name": "generic_llm_baseline",
+  "version": "1.0",
+  "language": "ko",
+  "note": "TOPIK 1급 맞춤 설계(최대 2개 오류, 문법 용어 금지, 4단계 고정 포맷, 예시 문체 일치 규칙 등)를 전부 배제한 범용 조건 프롬프트. 시스템 프롬프트 없이 사용자 메시지 하나로만 구성(실제 사용자가 system prompt를 따로 설정하지 않고 그냥 채팅창에 입력하는 것을 재현). RAG 예시도 사용하지 않음.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "다음 한국어 문장에서 틀리거나 어색한 부분이 있으면 고쳐 주세요. 어떤 부분을 어떻게 고쳤는지도 간단히 알려주세요.\n\n{{learner_text}}"
+    }
+  ],
+  "placeholders": {
+    "learner_text": "학습자가 쓴 문장"
+  },
+  "decoding": {}
+}
