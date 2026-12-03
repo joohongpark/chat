@@ -19,7 +19,7 @@
         <mxCell id="c3" parent="rag" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" value="두 결과 합산 + 중복 제거" vertex="1">
           <mxGeometry height="40" width="195" x="35" y="165" as="geometry" />
         </mxCell>
-        <mxCell id="c4" parent="rag" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" value="오류 주석 있는 사례만 필터링&#xa;&#xa;※ 말뭉치의 각 문장엔&#xa;&#39;어디가 틀렸는지&#39; 주석이 있음" vertex="1">
+        <mxCell id="c4" parent="rag" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" value="오류 주석 있는 사례만 필터링&#10;※ 검증용 데이터(20%)는 인덱스에서 제외&#xa;&#xa;※ 말뭉치의 각 문장엔&#xa;&#39;어디가 틀렸는지&#39; 주석이 있음" vertex="1">
           <mxGeometry height="75" width="195" x="35" y="235" as="geometry" />
         </mxCell>
         <mxCell id="c5" parent="rag" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" value="기계어 → 자연어 변환&#xa;&#xa;예) 하고/JKB→와/JKB&#xa;→ &#39;하고&#39;를 &#39;와&#39;로 (조사 오류)" vertex="1">
@@ -40,7 +40,7 @@
         <mxCell id="n4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=8;" value="&lt;b&gt;프롬프트 구성&lt;/b&gt;&#xa;&#xa;• AI 역할 지시 (TOPIK 1급 쓰기 튜터)&#xa;• 출력 형식 고정 (4단계)&#xa;• 학습자 문장 삽입&#xa;• 유사 오류 사례 삽입&#xa;• 과제 주제 삽입" vertex="1">
           <mxGeometry height="150" width="240" x="350" y="300" as="geometry" />
         </mxCell>
-        <mxCell id="n5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=11;" value="AI (Gemini 2.5)&#xa;&#xa;학습자 문장 오류 분석 및&#xa;교정 피드백 생성" vertex="1">
+        <mxCell id="n5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=11;" value="AI (gemma-4-31b-it)&#xa;&#xa;학습자 문장 오류 분석 및&#xa;교정 피드백 생성" vertex="1">
           <mxGeometry height="80" width="240" x="350" y="510" as="geometry" />
         </mxCell>
         <mxCell id="n7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;피드백 출력&lt;/b&gt;&#xa;&#xa;🔎 고칠 곳&#xa;✅ 이렇게 써요&#xa;📌 예시&#xa;✍️ 다시 써요" vertex="1">

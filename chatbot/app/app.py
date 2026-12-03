@@ -57,7 +57,7 @@ user_template = next(
 )
 decoding = prompt_config["decoding"]
 
-MODEL_NAME = "gemini-2.5-flash"
+MODEL_NAME = "gemma-4-31b-it"
 
 MAX_TURNS_CONTEXT = 20  # 최근 20턴(10 user + 10 model)만 Gemini에 전송
 
