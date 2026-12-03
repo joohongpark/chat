@@ -102,6 +102,7 @@ gantt
     dateFormat YYYY-MM-DD
     axisFormat %m월
     title 2026년 작업 경과
+    todayMarker off
 
     section 챗봇
     말뭉치 탐색과 검색 실험           :a1, 2026-02-22, 2026-03-03
