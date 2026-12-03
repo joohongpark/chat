@@ -1,0 +1,870 @@
+.app {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+  text-align: left;
+}
+
+h1 {
+  font-size: 24px;
+  margin-bottom: 16px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.logout-btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+/* ---- 로그인 ---- */
+.login-screen {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-title {
+  font-size: 22px;
+  margin: 0;
+  text-align: center;
+}
+
+.login-desc {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.login-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  font-size: 24px;
+  text-align: center;
+  letter-spacing: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  background: transparent;
+  color: inherit;
+}
+
+.login-btn {
+  padding: 14px;
+  font-size: 16px;
+  border-radius: 8px;
+  border: none;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+
+.login-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.login-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 14px;
+  text-align: center;
+}
+
+h2 {
+  font-size: 18px;
+  margin: 24px 0 12px;
+}
+
+.model-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.model-btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #444);
+  background: transparent;
+  cursor: pointer;
+}
+
+.model-btn.active {
+  background: #2563eb;
+  color: white;
+  border-color: #2563eb;
+}
+
+.controls-row,
+.filters-row {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.changelog {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.pagination-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.pagination-row button {
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  background: transparent;
+  cursor: pointer;
+}
+
+.pagination-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.changelog summary {
+  cursor: pointer;
+}
+
+.summary-row {
+  display: flex;
+  gap: 16px;
+  margin: 16px 0 8px;
+  flex-wrap: wrap;
+}
+
+.metric {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+  padding: 8px 16px;
+  min-width: 100px;
+}
+
+.metric-label {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.metric-value {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.progress-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.2);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #2563eb;
+}
+
+.pair-card {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+
+.pair-header {
+  margin-bottom: 8px;
+}
+
+.pair-meta {
+  color: #888;
+  font-size: 13px;
+}
+
+.pair-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 800px) {
+  .pair-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pair-col-title {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-bottom: 4px;
+}
+
+.response-text {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 14px;
+  background: rgba(128, 128, 128, 0.08);
+  border-radius: 6px;
+  padding: 8px;
+  margin: 4px 0;
+}
+
+.muted {
+  color: #888;
+  font-size: 14px;
+}
+
+/* ---- 말뭉치 참조 교정 ---- */
+.reference-box {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-left: 3px solid #16a34a;
+  border-radius: 6px;
+}
+
+.ref-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  font-size: 16px;
+}
+
+.ref-list li { margin-bottom: 4px; }
+.ref-list .from { color: #dc2626; }
+.ref-list .to { color: #16a34a; font-weight: 600; }
+.ref-list .arrow { opacity: 0.5; }
+
+.context-details {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.context-details summary { cursor: pointer; }
+
+.context-note {
+  font-size: 13px;
+  opacity: 0.7;
+  margin: 6px 0;
+}
+
+.context-list {
+  margin: 6px 0 0;
+  padding-left: 22px;
+  line-height: 1.7;
+}
+
+.context-current {
+  background: rgba(37, 99, 235, 0.18);
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+/* ---- 탭 ---- */
+.tab-row {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+  margin-bottom: 16px;
+}
+
+.tab-btn {
+  padding: 8px 18px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 15px;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+}
+
+.tab-btn.active {
+  border-bottom-color: #2563eb;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+/* ---- 판정 화면 ---- */
+.judge-card {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.judge-meta {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-bottom: 10px;
+}
+
+.judge-sentence {
+  font-size: 20px;
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+
+.err-word {
+  background: #fde68a;
+  color: #000;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+/* 한 문장의 사례 목록 */
+.case-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.case-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.case-chip.active {
+  border-color: #2563eb;
+  box-shadow: inset 0 0 0 1px #2563eb;
+}
+
+.case-chip.done { opacity: 0.55; }
+
+.case-no {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 3px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.case-state { font-size: 12px; opacity: 0.7; }
+
+.judge-ref-all {
+  background: rgba(22, 163, 74, 0.1);
+  border-left: 3px solid #16a34a;
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+
+.judge-ref-all.chat {
+  background: rgba(37, 99, 235, 0.08);
+  border-left-color: #2563eb;
+}
+.ref-inline { margin-right: 16px; }
+.ref-inline .from { color: #dc2626; }
+.ref-inline .to { color: #16a34a; font-weight: 600; }
+.ref-inline .arrow { opacity: 0.5; }
+
+.judge-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 800px) {
+  .judge-compare { grid-template-columns: 1fr; }
+}
+
+.judge-col {
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.judge-col-title {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-bottom: 6px;
+}
+
+.judge-edit { font-size: 17px; }
+.judge-edit .from { color: #dc2626; }
+.judge-edit .to { color: #16a34a; font-weight: 600; }
+.judge-edit .arrow { opacity: 0.5; }
+
+.raw-annot {
+  font-size: 12px;
+  opacity: 0.6;
+  margin-top: 4px;
+}
+
+.judge-auto {
+  background: rgba(128, 128, 128, 0.08);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.auto-caveat {
+  font-size: 12px;
+  opacity: 0.65;
+  margin-top: 4px;
+}
+
+.judge-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.judge-btn {
+  padding: 10px 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  background: transparent;
+  cursor: pointer;
+  font-size: 15px;
+  color: inherit;
+}
+
+.judge-btn:hover { border-color: #2563eb; }
+.judge-btn.cancel { opacity: 0.7; }
+
+.judge-btn kbd {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 12px;
+  margin-right: 4px;
+}
+
+.pending-label { font-size: 14px; opacity: 0.8; }
+
+.judge-note {
+  width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  background: transparent;
+  color: inherit;
+}
+
+.recheck-banner {
+  background: rgba(37, 99, 235, 0.12);
+  border-left: 3px solid #2563eb;
+  padding: 10px 14px;
+  border-radius: 4px;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+
+.error-msg { color: #dc2626; font-size: 14px; }
+
+.export-link { font-size: 14px; }
+
+.confusion {
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.confusion th, .confusion td {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  padding: 4px 10px;
+  text-align: center;
+}
+
+/* ---- 판정 확정 알림과 전환 효과 ---- */
+.flash-toast {
+  position: fixed;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  z-index: 40;
+  background: #16a34a;
+  color: #fff;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  animation: toast-in 0.18s ease-out;
+  pointer-events: none;
+  max-width: 92vw;
+}
+
+.flash-check {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 1px 9px;
+  margin-right: 6px;
+  font-size: 12px;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* 사례가 바뀌면 카드가 다시 그려지며 이 효과가 재생된다 */
+.judge-card {
+  animation: card-in 0.22s ease-out;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-toast, .judge-card { animation: none; }
+}
+
+.flag-metric {
+  border-style: dashed;
+}
+
+/* ---- 최근 판정 문장 다시 보기 ---- */
+.recent-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.recent-list li { margin-bottom: 6px; }
+
+.recent-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.recent-item:hover { border-color: #2563eb; }
+
+.recent-sent {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-meta {
+  flex-shrink: 0;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.rejudge-banner {
+  background: rgba(217, 119, 6, 0.12);
+  border-left: 3px solid #d97706;
+  border-radius: 4px;
+  padding: 10px 14px;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+
+/* ---- 예/아니오 판정 절차 ---- */
+.step-question {
+  flex-basis: 100%;
+  margin-bottom: 4px;
+}
+
+.branch-label {
+  display: block;
+  font-size: 12px;
+  opacity: 0.75;
+  margin-bottom: 6px;
+}
+
+.branch-label.over {
+  color: #d97706;
+  opacity: 1;
+  font-weight: 600;
+}
+
+.step-no {
+  display: inline-block;
+  background: #2563eb;
+  color: #fff;
+  border-radius: 4px;
+  padding: 1px 8px;
+  font-size: 12px;
+  margin-right: 8px;
+  vertical-align: 2px;
+}
+
+.step-text {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.step-hint {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+
+.judge-btn.yes { border-color: #16a34a; }
+.judge-btn.no { border-color: #dc2626; }
+.judge-btn.yes:hover { background: rgba(22, 163, 74, 0.12); }
+.judge-btn.no:hover { background: rgba(220, 38, 38, 0.12); }
+
+.answer-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.answer-crumb {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: rgba(128, 128, 128, 0.1);
+  color: inherit;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.judge-extra {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  color: #2563eb;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.link-btn.undo { color: #dc2626; }
+
+.procedure-list {
+  margin: 8px 0 0;
+  padding-left: 22px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* 넓은 표는 화면을 밀지 않고 자기 안에서만 가로 스크롤한다 */
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ================= 모바일 (한 손 판정) ================= */
+@media (max-width: 640px) {
+  .app {
+    /* 아래는 화면에 고정된 질문과 예/아니오 버튼이 차지하는 만큼 비운다 */
+    padding: 14px 12px 210px;
+  }
+
+  h1 { font-size: 19px; margin-bottom: 10px; }
+  h2 { font-size: 16px; margin: 18px 0 10px; }
+
+  /* 탭은 가로로 꽉 채워 손가락으로 누르기 쉽게 */
+  .tab-row { gap: 0; }
+  .tab-btn {
+    flex: 1;
+    padding: 12px 6px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  /* 설정 줄은 세로로 쌓고, 입력 요소는 폭을 채운다 */
+  .controls-row,
+  .filters-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .controls-row label,
+  .filters-row label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  /* 체크박스는 글자와 붙어 있어야 읽힌다 — 양끝 정렬 대상에서 뺀다 */
+  .controls-row label:has(input[type="checkbox"]),
+  .filters-row label:has(input[type="checkbox"]) {
+    justify-content: flex-start;
+  }
+
+  .controls-row input[type="checkbox"],
+  .filters-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  .export-link {
+    display: inline-block;
+    padding: 4px 0;
+  }
+
+  .controls-row select,
+  .filters-row select,
+  .filters-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    padding: 9px;
+    font-size: 16px;   /* iOS가 16px 미만 입력에서 화면을 확대하는 것을 막는다 */
+    border-radius: 6px;
+  }
+
+  /* 자동 후보 큐 버튼은 가로 스크롤 한 줄로 */
+  .judge-queues {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .judge-queues::-webkit-scrollbar { display: none; }
+
+  .judge-queues .model-btn {
+    flex: 0 0 auto;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+
+  /* 지표 카드는 두 칸 격자로 */
+  .summary-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .metric { min-width: 0; padding: 8px 10px; }
+  .metric-value { font-size: 17px; word-break: break-all; }
+
+  .judge-card { padding: 14px 12px; }
+  .judge-sentence { font-size: 19px; margin-bottom: 14px; }
+  .judge-compare { gap: 10px; }
+  .judge-edit { font-size: 16px; }
+
+  .case-strip { gap: 6px; }
+  .case-chip { padding: 8px 10px; font-size: 13px; }
+
+  /* 판정 버튼은 화면 아래에 고정해 스크롤 없이 항상 누를 수 있게 한다 */
+  .judge-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 8px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.12);
+  }
+
+  .judge-btn {
+    flex: 1;
+    min-height: 48px;      /* 손가락 터치 목표 크기 */
+    padding: 10px 8px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  /* 단축키 안내는 키보드가 없는 화면에서 자리만 차지한다 */
+  .judge-btn kbd,
+  .link-btn kbd { display: none; }
+
+  /* 질문은 고정 바 안에서 두 줄까지 보이게 하고, 예/아니오는 크게 */
+  .step-question { margin-bottom: 8px; }
+  .step-text { font-size: 15px; }
+  .step-hint { font-size: 12px; }
+  .judge-btn.yes,
+  .judge-btn.no { min-height: 52px; font-size: 16px; font-weight: 600; }
+  .answer-crumb { padding: 5px 12px; }
+
+  /* 질문이 길어도 고정 바가 화면을 다 덮지 않도록 한계를 둔다 */
+  .judge-actions { max-height: 62svh; overflow-y: auto; }
+
+  .pending-label {
+    flex-basis: 100%;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+
+  .judge-note { font-size: 16px; padding: 10px; }
+
+  .pagination-row { flex-wrap: wrap; }
+  .pagination-row button { padding: 8px 14px; }
+
+  .model-row .model-btn { padding: 8px 12px; font-size: 13px; }
+
+  .response-text { font-size: 13px; }
+  .ref-list { font-size: 15px; }
+}
+
+/* ---- 판정 모드 세그먼트 토글 ---- */
+.mode-toggle {
+  display: inline-flex; border: 1px solid var(--border, #444);
+  border-radius: 8px; overflow: hidden;
+}
+.mode-btn {
+  padding: 7px 16px; font-size: 14px; font-weight: 700; cursor: pointer;
+  background: transparent; color: inherit; border: none; opacity: .55;
+}
+.mode-btn + .mode-btn { border-left: 1px solid var(--border, #444); }
+.mode-btn.active { opacity: 1; background: rgba(37, 99, 235, 0.18); color: #60a5fa; }
+.mode-btn.recheck.active { background: rgba(217, 119, 6, 0.2); color: #f59e0b; }
