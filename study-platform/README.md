@@ -26,7 +26,7 @@ cd backend
 
 - 참여자: `http://<호스트>:8600/` (리버스 터널로 공개)
 - 대시보드: `http://<호스트>:8600/admin`
-- RAG는 OpenSearch(172.30.1.82:9200)와 로컬 KURE-v1 모델이 있으면 켜지고, 없으면 빈 예시로 동작(챗봇 원본과 동일한 degrade).
+- RAG는 OpenSearch(`OPENSEARCH_HOST`, 기본 localhost:9200)와 KURE-v1 임베딩 서버(`EMBED_SERVER_URL`)가 있으면 켜지고, 없으면 빈 예시로 동작(챗봇 원본과 동일한 degrade).
 
 ## 자주 바꾸는 것
 
