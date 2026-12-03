@@ -183,41 +183,27 @@ def box(x, y, w, h, fill="var(--plane)", stroke="var(--border)", rx=8):
 
 
 def fig_overview():
-    a, e, r, f = D["agreement"], D["expert"], D["reflection"], D["efficacy"]
-    out = []
-    # 위: 챗봇
-    out.append(box(28, 24, W - 56, 76))
-    out.append(T(W / 2, 56, "쓰기 피드백 챗봇", "t-title", "middle"))
-    out.append(T(W / 2, 80, "학습자 오류 말뭉치의 교정 사례를 검색해 근거로 삼고, 문장마다 핵심 오류를 두 개까지 고쳐 준다",
-                 "t-sub", "middle"))
-    cw, gap, y = (W - 56 - 32) / 3, 16, 148
-    cards = [
-        ("연구 문제 1", "교정 일치도", f'오류 {a["total"]:,}건을 참조 교정과 대조',
-         a["parts"][0]["pct"], "참조 교정과 완전 일치", "표현 선택 차이를 더하면 69.17%"),
-        ("연구 문제 2", "전문가 검토", "한국어 교원 4명, 피드백 사례 6개",
-         f'{e["rows"][1]["mean"]:.2f}', "초급 학습자 이해 가능성 (5점)",
-         f'문법적 적절성 {e["rows"][0]["mean"]:.2f}, 교육적 활용 {e["rows"][2]["mean"]:.2f}'),
-        ("연구 문제 3", "학습자 쓰기 활동", f'완주 24명, 피드백 항목 {r["total"]}개',
-         r["parts"][0]["pct"], "수정안대로 고친 항목",
-         f'쓰기 효능감 {f["rows"][0]["pre"]:.2f} → {f["rows"][0]["post"]:.2f}'),
-    ]
-    for i, (rq, name, how, big, biglab, second) in enumerate(cards):
-        x = 28 + i * (cw + gap)
-        cx = x + cw / 2
-        out.append(f'<path d="M{cx:.1f} 100 V{y-10}" stroke="var(--axis)" stroke-width="1.5" fill="none"/>')
-        out.append(f'<path d="M{cx-5:.1f} {y-11} L{cx:.1f} {y-3} L{cx+5:.1f} {y-11} Z" fill="var(--axis)"/>')
-        out.append(box(x, y, cw, 196, fill="var(--surface)"))
-        out.append(f'<rect x="{x+18}" y="{y+18}" width="4" height="34" rx="2" fill="var(--s{i+1})"/>')
-        out.append(T(x + 32, y + 31, rq, "t-muted"))
-        out.append(T(x + 32, y + 50, name, "t-mid"))
-        out.append(T(x + 18, y + 80, how, "t-sub"))
-        out.append(T(x + 18, y + 128, big, "t-big"))
-        out.append(T(x + 18, y + 150, biglab, "t-lab"))
-        out.append(f'<line x1="{x+18}" y1="{y+164}" x2="{x+cw-18}" y2="{y+164}" stroke="var(--grid)"/>')
-        out.append(T(x + 18, y + 183, second, "t-lab"))
-    desc = ("챗봇 하나를 세 가지 자료로 검토했다. 교정 일치도 완전 일치 48.31%, "
-            "전문가 검토 이해 가능성 4.25, 학습자의 수정안 반영 69.2%와 효능감 2.97에서 3.85.")
-    return svg(y + 196 + 24, "\n".join(out), "연구 한 장 요약", desc)
+    """한 장 요약: 이 챗봇이 두각을 나타낸 것 여섯 가지."""
+    tiles = D["highlights"]["tiles"]
+    tag_color = {"교정": 1, "교원": 2, "학습자": 3}
+    out = [header("이 챗봇이 보여 준 것", "초급 학습자 문장의 교정, 한국어 교원의 평가, 학습자의 실제 사용에서 두드러진 결과")]
+    cols, gap, x0, y0, ch = 3, 16, 28, 84, 150
+    cw = (W - 2 * x0 - gap * (cols - 1)) / cols
+    for i, t in enumerate(tiles):
+        x = x0 + (i % cols) * (cw + gap)
+        y = y0 + (i // cols) * (ch + gap)
+        c = tag_color[t["tag"]]
+        out.append(box(x, y, cw, ch, fill="var(--surface)"))
+        out.append(f'<rect x="{x+18}" y="{y+18}" width="4" height="14" rx="2" fill="var(--s{c})"/>')
+        out.append(T(x + 30, y + 30, t["tag"], "t-muted"))
+        out.append(T(x + cw - 18, y + 30, t["src"], "t-muted", "end"))
+        out.append(T(x + 18, y + 76, t["big"], "t-big"))
+        out.append(T(x + 18, y + 102, t["label"], "t-val"))
+        out.append(T(x + 18, y + 126, t["sub"], "t-sub"))
+    h = y0 + 2 * ch + gap
+    out.append(T(x0, h + 28, "수치는 학위논문 본심 제출본 기준. 선행 연구와는 표본, 판정 기준, 모델, 학습자 숙달도가 달라 우열을 말할 수 없다.", "t-muted"))
+    desc = ". ".join(f'{t["label"]} {t["big"]} ({t["sub"]})' for t in tiles)
+    return svg(h + 46, "\n".join(out), "이 챗봇이 보여 준 것", desc)
 
 
 def fig_feedback():

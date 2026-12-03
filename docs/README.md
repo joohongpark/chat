@@ -4,6 +4,7 @@
 
 | 문서 | 내용 |
 |---|---|
+| [retrieval-design.md](retrieval-design.md) | 왜 학습자 말뭉치를 썼는지, 검색 방식의 시행착오, 하지 않은 임베딩 파인튜닝 |
 | [evaluation-design.md](evaluation-design.md) | 교정 일치도를 무엇으로, 어떤 지표로 볼지 정한 과정 |
 | [judgment-decisions.md](judgment-decisions.md) | 자동 대조 규칙과 판정 기준을 고친 일을 날짜순으로 적은 기록 |
 | [operations-log.md](operations-log.md) | 실험 플랫폼을 운영하며 겪은 장애와 대응 |

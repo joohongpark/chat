@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 368" width="880" height="368" role="img" aria-labelledby="t d" class="root">
-<title id="t">연구 한 장 요약</title>
-<desc id="d">챗봇 하나를 세 가지 자료로 검토했다. 교정 일치도 완전 일치 48.31%, 전문가 검토 이해 가능성 4.25, 학습자의 수정안 반영 69.2%와 효능감 2.97에서 3.85.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 446" width="880" height="446" role="img" aria-labelledby="t d" class="root">
+<title id="t">이 챗봇이 보여 준 것</title>
+<desc id="d">지적한 오류를 타당하게 고친 비율 91.7% (2,904건 가운데 2,663건). 검색에서 미리 떼어 둔 문장으로 검증 3,186문장 (선행 연구는 40편, 66문장, 100문장). 공개 모델의 문장 단위 완전 일치 42.44% (범용 상용 모델의 40% 안팎과 비슷). 초급 학습자가 이해할 수 있는가 4.25 / 5 (예시의 문장 길이 4.75, 어휘 수준 4.50). 피드백대로 고친 곳의 오류 해결 96% (적절한 피드백 99개 가운데 95개). 쓰기 효능감이 오른 학습자 22 / 24명 (평균 2.97에서 3.85로)</desc>
 <style>
   .root { --surface:#fcfcfb; --plane:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
           --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.12);
@@ -20,41 +20,49 @@
   .t-big { font-size: 34px; font-weight: 700; }
   .t-mid { font-size: 15px; font-weight: 600; }
 </style>
-<rect x="0.5" y="0.5" width="879" height="367" rx="10" fill="var(--surface)" stroke="var(--border)"/>
-<rect x="28" y="24" width="824" height="76" rx="8" fill="var(--plane)" stroke="var(--border)"/>
-<text x="440.0" y="56.0" class="t-title" text-anchor="middle" >쓰기 피드백 챗봇</text>
-<text x="440.0" y="80.0" class="t-sub" text-anchor="middle" >학습자 오류 말뭉치의 교정 사례를 검색해 근거로 삼고, 문장마다 핵심 오류를 두 개까지 고쳐 준다</text>
-<path d="M160.0 100 V138" stroke="var(--axis)" stroke-width="1.5" fill="none"/>
-<path d="M155.0 137 L160.0 145 L165.0 137 Z" fill="var(--axis)"/>
-<rect x="28.0" y="148" width="264.0" height="196" rx="8" fill="var(--surface)" stroke="var(--border)"/>
-<rect x="46.0" y="166" width="4" height="34" rx="2" fill="var(--s1)"/>
-<text x="60.0" y="179.0" class="t-muted" text-anchor="start" >연구 문제 1</text>
-<text x="60.0" y="198.0" class="t-mid" text-anchor="start" >교정 일치도</text>
-<text x="46.0" y="228.0" class="t-sub" text-anchor="start" >오류 3,850건을 참조 교정과 대조</text>
-<text x="46.0" y="276.0" class="t-big" text-anchor="start" >48.31%</text>
-<text x="46.0" y="298.0" class="t-lab" text-anchor="start" >참조 교정과 완전 일치</text>
-<line x1="46.0" y1="312" x2="274.0" y2="312" stroke="var(--grid)"/>
-<text x="46.0" y="331.0" class="t-lab" text-anchor="start" >표현 선택 차이를 더하면 69.17%</text>
-<path d="M440.0 100 V138" stroke="var(--axis)" stroke-width="1.5" fill="none"/>
-<path d="M435.0 137 L440.0 145 L445.0 137 Z" fill="var(--axis)"/>
-<rect x="308.0" y="148" width="264.0" height="196" rx="8" fill="var(--surface)" stroke="var(--border)"/>
-<rect x="326.0" y="166" width="4" height="34" rx="2" fill="var(--s2)"/>
-<text x="340.0" y="179.0" class="t-muted" text-anchor="start" >연구 문제 2</text>
-<text x="340.0" y="198.0" class="t-mid" text-anchor="start" >전문가 검토</text>
-<text x="326.0" y="228.0" class="t-sub" text-anchor="start" >한국어 교원 4명, 피드백 사례 6개</text>
-<text x="326.0" y="276.0" class="t-big" text-anchor="start" >4.25</text>
-<text x="326.0" y="298.0" class="t-lab" text-anchor="start" >초급 학습자 이해 가능성 (5점)</text>
-<line x1="326.0" y1="312" x2="554.0" y2="312" stroke="var(--grid)"/>
-<text x="326.0" y="331.0" class="t-lab" text-anchor="start" >문법적 적절성 4.03, 교육적 활용 3.67</text>
-<path d="M720.0 100 V138" stroke="var(--axis)" stroke-width="1.5" fill="none"/>
-<path d="M715.0 137 L720.0 145 L725.0 137 Z" fill="var(--axis)"/>
-<rect x="588.0" y="148" width="264.0" height="196" rx="8" fill="var(--surface)" stroke="var(--border)"/>
-<rect x="606.0" y="166" width="4" height="34" rx="2" fill="var(--s3)"/>
-<text x="620.0" y="179.0" class="t-muted" text-anchor="start" >연구 문제 3</text>
-<text x="620.0" y="198.0" class="t-mid" text-anchor="start" >학습자 쓰기 활동</text>
-<text x="606.0" y="228.0" class="t-sub" text-anchor="start" >완주 24명, 피드백 항목 195개</text>
-<text x="606.0" y="276.0" class="t-big" text-anchor="start" >69.2%</text>
-<text x="606.0" y="298.0" class="t-lab" text-anchor="start" >수정안대로 고친 항목</text>
-<line x1="606.0" y1="312" x2="834.0" y2="312" stroke="var(--grid)"/>
-<text x="606.0" y="331.0" class="t-lab" text-anchor="start" >쓰기 효능감 2.97 → 3.85</text>
+<rect x="0.5" y="0.5" width="879" height="445" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+<text x="28.0" y="38.0" class="t-title" text-anchor="start" >이 챗봇이 보여 준 것</text><text x="28.0" y="60.0" class="t-sub" text-anchor="start" >초급 학습자 문장의 교정, 한국어 교원의 평가, 학습자의 실제 사용에서 두드러진 결과</text>
+<rect x="28.0" y="84" width="264.0" height="150" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<rect x="46.0" y="102" width="4" height="14" rx="2" fill="var(--s1)"/>
+<text x="58.0" y="114.0" class="t-muted" text-anchor="start" >교정</text>
+<text x="274.0" y="114.0" class="t-muted" text-anchor="end" >표 4-2에서 계산</text>
+<text x="46.0" y="160.0" class="t-big" text-anchor="start" >91.7%</text>
+<text x="46.0" y="186.0" class="t-val" text-anchor="start" >지적한 오류를 타당하게 고친 비율</text>
+<text x="46.0" y="210.0" class="t-sub" text-anchor="start" >2,904건 가운데 2,663건</text>
+<rect x="308.0" y="84" width="264.0" height="150" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<rect x="326.0" y="102" width="4" height="14" rx="2" fill="var(--s1)"/>
+<text x="338.0" y="114.0" class="t-muted" text-anchor="start" >교정</text>
+<text x="554.0" y="114.0" class="t-muted" text-anchor="end" >1.2절</text>
+<text x="326.0" y="160.0" class="t-big" text-anchor="start" >3,186문장</text>
+<text x="326.0" y="186.0" class="t-val" text-anchor="start" >검색에서 미리 떼어 둔 문장으로 검증</text>
+<text x="326.0" y="210.0" class="t-sub" text-anchor="start" >선행 연구는 40편, 66문장, 100문장</text>
+<rect x="588.0" y="84" width="264.0" height="150" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<rect x="606.0" y="102" width="4" height="14" rx="2" fill="var(--s1)"/>
+<text x="618.0" y="114.0" class="t-muted" text-anchor="start" >교정</text>
+<text x="834.0" y="114.0" class="t-muted" text-anchor="end" >표 4-4</text>
+<text x="606.0" y="160.0" class="t-big" text-anchor="start" >42.44%</text>
+<text x="606.0" y="186.0" class="t-val" text-anchor="start" >공개 모델의 문장 단위 완전 일치</text>
+<text x="606.0" y="210.0" class="t-sub" text-anchor="start" >범용 상용 모델의 40% 안팎과 비슷</text>
+<rect x="28.0" y="250" width="264.0" height="150" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<rect x="46.0" y="268" width="4" height="14" rx="2" fill="var(--s2)"/>
+<text x="58.0" y="280.0" class="t-muted" text-anchor="start" >교원</text>
+<text x="274.0" y="280.0" class="t-muted" text-anchor="end" >표 4-8, 표 4-9</text>
+<text x="46.0" y="326.0" class="t-big" text-anchor="start" >4.25 / 5</text>
+<text x="46.0" y="352.0" class="t-val" text-anchor="start" >초급 학습자가 이해할 수 있는가</text>
+<text x="46.0" y="376.0" class="t-sub" text-anchor="start" >예시의 문장 길이 4.75, 어휘 수준 4.50</text>
+<rect x="308.0" y="250" width="264.0" height="150" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<rect x="326.0" y="268" width="4" height="14" rx="2" fill="var(--s3)"/>
+<text x="338.0" y="280.0" class="t-muted" text-anchor="start" >학습자</text>
+<text x="554.0" y="280.0" class="t-muted" text-anchor="end" >표 4-17에서 계산</text>
+<text x="326.0" y="326.0" class="t-big" text-anchor="start" >96%</text>
+<text x="326.0" y="352.0" class="t-val" text-anchor="start" >피드백대로 고친 곳의 오류 해결</text>
+<text x="326.0" y="376.0" class="t-sub" text-anchor="start" >적절한 피드백 99개 가운데 95개</text>
+<rect x="588.0" y="250" width="264.0" height="150" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<rect x="606.0" y="268" width="4" height="14" rx="2" fill="var(--s3)"/>
+<text x="618.0" y="280.0" class="t-muted" text-anchor="start" >학습자</text>
+<text x="834.0" y="280.0" class="t-muted" text-anchor="end" >표 4-1</text>
+<text x="606.0" y="326.0" class="t-big" text-anchor="start" >22 / 24명</text>
+<text x="606.0" y="352.0" class="t-val" text-anchor="start" >쓰기 효능감이 오른 학습자</text>
+<text x="606.0" y="376.0" class="t-sub" text-anchor="start" >평균 2.97에서 3.85로</text>
+<text x="28.0" y="428.0" class="t-muted" text-anchor="start" >수치는 학위논문 본심 제출본 기준. 선행 연구와는 표본, 판정 기준, 모델, 학습자 숙달도가 달라 우열을 말할 수 없다.</text>
 </svg>
