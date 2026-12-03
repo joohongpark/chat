@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 *.parquet.gzip
-chatbot/*.db
-chatbot/*.db-shm
-chatbot/*.db-wal
+app/*.db
+app/*.db-shm
+app/*.db-wal
+scripts/case_candidates.md
+scripts/후보문장_챗봇결과.md
