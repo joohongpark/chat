@@ -10,9 +10,9 @@
 알림은 ntfy.sh(JSON publish)로 보내며 전화번호는 항상 마스킹한다.
 
 crontab:
-* * * * * flock -n /home/puju/py_playground/study_platform/.watchdog.lock \
-  /home/puju/py_playground/.venv/bin/python3 /home/puju/py_playground/study_platform/watchdog.py \
-  >> /home/puju/py_playground/study_platform/watchdog.log 2>&1
+* * * * * flock -n <경로>/study-platform/.watchdog.lock \
+  python3 <경로>/study-platform/watchdog.py \
+  >> <경로>/study-platform/watchdog.log 2>&1
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ DB_PATH = Path(os.environ.get("STUDY_DB", HERE / "backend" / "study.db"))
 STATE_PATH = Path(os.environ.get("WATCHDOG_STATE", HERE / "watchdog_state.json"))
 
 # 외부 시점 체크 대상(공개 도메인). 빈 문자열이면 외부 체크를 건너뛴다.
-EXT_URL = os.environ.get("WATCHDOG_EXT_URL", "https://chat.example.org/api/health")
+EXT_URL = os.environ.get("WATCHDOG_EXT_URL", "")
 EXT_CHECK_EVERY = 10 * 60          # 외부 체크 주기(초). check-host.net 무리하지 않게
 HEALTH_FAILS_BEFORE_ALERT = 2      # 연속 실패 몇 회부터 다운으로 판단
 REMIND_EVERY_SECS = 30 * 60        # 다운 지속 리마인드 간격
@@ -206,7 +206,7 @@ def check_external(state: dict, local_ok: bool) -> None:
     if ok:
         if e.get("alerted"):
             mins = fmt_ago(now - (e.get("down_since") or now))
-            notify("🌐 외부 접속 복구", f"chat.example.org 외부에서 다시 접속됨 (불가 {mins})", 3,
+            notify("🌐 외부 접속 복구", f"공개 주소가 외부에서 다시 접속됨 (불가 {mins})", 3,
                    ["white_check_mark"])
         state["ext"] = {"fails": 0, "alerted": False, "last": now, "down_since": None}
         return
@@ -215,7 +215,7 @@ def check_external(state: dict, local_ok: bool) -> None:
         e["down_since"] = now
     log(f"외부 체크 실패 {e['fails']}회 연속")
     if not e.get("alerted") and e["fails"] >= 2:
-        if notify("🌐 외부 접속 불가", "로컬 서버는 정상인데 외부에서 chat.example.org 접속이 안 됩니다.\n"
+        if notify("🌐 외부 접속 불가", "로컬 서버는 정상인데 외부에서 공개 주소 접속이 안 됩니다.\n"
                   "라우터 포트포워딩·DDNS·ISP를 확인하세요.", 5, ["globe_with_meridians", "rotating_light"]):
             e["alerted"] = True
 

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 278" width="880" height="278" role="img" aria-labelledby="t d" class="root">
+<title id="t">전문가 검토 영역별 평균</title>
+<desc id="d">문법적 적절성 4.03, 초급 학습자 이해 가능성 4.25, 교육적 활용 가능성 3.67</desc>
+<style>
+  .root { --surface:#fcfcfb; --plane:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+          --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.12);
+          --s1:#2a78d6; --on1:#ffffff; --s2:#eb6834; --on2:#ffffff; --s3:#1baf7a; --on3:#ffffff; --s4:#eda100; --on4:#0b0b0b; --s5:#e87ba4; --on5:#ffffff; --s6:#008300; --on6:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .root { --surface:#1a1a19; --plane:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+            --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.14);
+            --s1:#3987e5; --on1:#ffffff; --s2:#d95926; --on2:#ffffff; --s3:#199e70; --on3:#ffffff; --s4:#c98500; --on4:#ffffff; --s5:#d55181; --on5:#ffffff; --s6:#0ca30c; --on6:#ffffff; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; fill: var(--ink); }
+  .t-title { font-size: 17px; font-weight: 600; }
+  .t-sub { font-size: 13px; fill: var(--ink2); }
+  .t-lab { font-size: 13px; fill: var(--ink2); }
+  .t-val { font-size: 13px; font-weight: 600; }
+  .t-muted { font-size: 12px; fill: var(--muted); }
+  .t-in { font-size: 12px; font-weight: 600; }
+  .t-big { font-size: 34px; font-weight: 700; }
+  .t-mid { font-size: 15px; font-weight: 600; }
+</style>
+<rect x="0.5" y="0.5" width="879" height="277" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+<text x="28.0" y="38.0" class="t-title" text-anchor="start" >전문가 검토: 영역별 평균</text><text x="28.0" y="60.0" class="t-sub" text-anchor="start" >한국어 교원 4명이 피드백 사례 6개를 5점 척도로 평가 (연구 문제 2)</text>
+<line x1="300.0" y1="78" x2="300.0" y2="214" stroke="var(--grid)" stroke-width="1"/>
+<text x="300.0" y="232.0" class="t-muted" text-anchor="middle" >1</text>
+<line x1="427.5" y1="78" x2="427.5" y2="214" stroke="var(--grid)" stroke-width="1"/>
+<text x="427.5" y="232.0" class="t-muted" text-anchor="middle" >2</text>
+<line x1="555.0" y1="78" x2="555.0" y2="214" stroke="var(--grid)" stroke-width="1"/>
+<text x="555.0" y="232.0" class="t-muted" text-anchor="middle" >3</text>
+<line x1="682.5" y1="78" x2="682.5" y2="214" stroke="var(--grid)" stroke-width="1"/>
+<text x="682.5" y="232.0" class="t-muted" text-anchor="middle" >4</text>
+<line x1="810.0" y1="78" x2="810.0" y2="214" stroke="var(--grid)" stroke-width="1"/>
+<text x="810.0" y="232.0" class="t-muted" text-anchor="middle" >5</text>
+<text x="282.0" y="97.0" class="t-lab" text-anchor="end" >문법적 적절성</text>
+<text x="282.0" y="113.0" class="t-muted" text-anchor="end" >7문항</text>
+<line x1="300" y1="100" x2="686.3" y2="100" stroke="var(--s1)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="686.3" cy="100" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<text x="700.3" y="105.0" class="t-val" text-anchor="start" >4.03</text>
+<text x="282.0" y="141.0" class="t-lab" text-anchor="end" >초급 학습자 이해 가능성</text>
+<text x="282.0" y="157.0" class="t-muted" text-anchor="end" >5문항</text>
+<line x1="300" y1="144" x2="714.4" y2="144" stroke="var(--s1)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="714.4" cy="144" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<text x="728.4" y="149.0" class="t-val" text-anchor="start" >4.25</text>
+<text x="282.0" y="185.0" class="t-lab" text-anchor="end" >교육적 활용 가능성</text>
+<text x="282.0" y="201.0" class="t-muted" text-anchor="end" >6문항</text>
+<line x1="300" y1="188" x2="640.4" y2="188" stroke="var(--s1)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="640.4" cy="188" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<text x="654.4" y="193.0" class="t-val" text-anchor="start" >3.67</text>
+<text x="28.0" y="260.0" class="t-muted" text-anchor="start" >눈금은 척도 범위 1~5점. 출처: 학위논문 표 4-8</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 234" width="880" height="234" role="img" aria-labelledby="t d" class="root">
+<title id="t">최소 편집 비교의 예</title>
+<desc id="d">참조 교정 생일은에서 생일에는, 챗봇 수정 내년 제 생일은에서 내년 제 생일에는. 바뀐 부분이 은에서 에는으로 같다.</desc>
+<style>
+  .root { --surface:#fcfcfb; --plane:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+          --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.12);
+          --s1:#2a78d6; --on1:#ffffff; --s2:#eb6834; --on2:#ffffff; --s3:#1baf7a; --on3:#ffffff; --s4:#eda100; --on4:#0b0b0b; --s5:#e87ba4; --on5:#ffffff; --s6:#008300; --on6:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .root { --surface:#1a1a19; --plane:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+            --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.14);
+            --s1:#3987e5; --on1:#ffffff; --s2:#d95926; --on2:#ffffff; --s3:#199e70; --on3:#ffffff; --s4:#c98500; --on4:#ffffff; --s5:#d55181; --on5:#ffffff; --s6:#0ca30c; --on6:#ffffff; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; fill: var(--ink); }
+  .t-title { font-size: 17px; font-weight: 600; }
+  .t-sub { font-size: 13px; fill: var(--ink2); }
+  .t-lab { font-size: 13px; fill: var(--ink2); }
+  .t-val { font-size: 13px; font-weight: 600; }
+  .t-muted { font-size: 12px; fill: var(--muted); }
+  .t-in { font-size: 12px; font-weight: 600; }
+  .t-big { font-size: 34px; font-weight: 700; }
+  .t-mid { font-size: 15px; font-weight: 600; }
+</style>
+<rect x="0.5" y="0.5" width="879" height="233" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+<text x="28.0" y="38.0" class="t-title" text-anchor="start" >최소 편집 비교</text><text x="28.0" y="60.0" class="t-sub" text-anchor="start" >챗봇이 인용한 범위가 참조 교정의 어절 경계와 달라도 실제로 바뀐 부분이 같으면 완전 일치로 본다</text>
+<text x="28.0" y="113.0" class="t-lab" text-anchor="start" >참조 교정 (말뭉치)</text>
+<text x="214" y="113" class="t-mid" xml:space="preserve"><tspan style="fill:var(--muted)">생일</tspan><tspan style="fill:var(--ink)" text-decoration="underline" font-weight="700">은</tspan></text><rect x="200" y="104" width="5" height="5" rx="1" fill="var(--s2)"/>
+<path d="M364 108 H390" stroke="var(--axis)" stroke-width="1.5" fill="none"/>
+<path d="M389 103 L398 108 L389 113 Z" fill="var(--axis)"/>
+<text x="420" y="113" class="t-mid" xml:space="preserve"><tspan style="fill:var(--muted)">생일</tspan><tspan style="fill:var(--ink)" text-decoration="underline" font-weight="700">에는</tspan></text><rect x="406" y="104" width="5" height="5" rx="1" fill="var(--s1)"/>
+<text x="640.0" y="113.0" class="t-val" text-anchor="start" >바뀐 부분: 은 → 에는</text>
+<text x="28.0" y="157.0" class="t-lab" text-anchor="start" >챗봇의 수정</text>
+<text x="214" y="157" class="t-mid" xml:space="preserve"><tspan style="fill:var(--muted)">내년 제 생일</tspan><tspan style="fill:var(--ink)" text-decoration="underline" font-weight="700">은</tspan></text><rect x="200" y="148" width="5" height="5" rx="1" fill="var(--s2)"/>
+<path d="M364 152 H390" stroke="var(--axis)" stroke-width="1.5" fill="none"/>
+<path d="M389 147 L398 152 L389 157 Z" fill="var(--axis)"/>
+<text x="420" y="157" class="t-mid" xml:space="preserve"><tspan style="fill:var(--muted)">내년 제 생일</tspan><tspan style="fill:var(--ink)" text-decoration="underline" font-weight="700">에는</tspan></text><rect x="406" y="148" width="5" height="5" rx="1" fill="var(--s1)"/>
+<text x="640.0" y="157.0" class="t-val" text-anchor="start" >바뀐 부분: 은 → 에는</text>
+<line x1="28" y1="186" x2="852" y2="186" stroke="var(--grid)"/>
+<text x="28.0" y="212.0" class="t-lab" text-anchor="start" >앞뒤의 같은 부분(회색)을 떼고 남은 변경분이 같으므로 두 수정은 같은 것으로 판정한다.</text>
+</svg>

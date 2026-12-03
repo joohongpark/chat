@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 350" width="880" height="350" role="img" aria-labelledby="t d" class="root">
+<title id="t">쓰기 효능감 활동 전후 평균</title>
+<desc id="d">전체 (11문항) 사전 2.97 사후 3.85, 내용 생성 (3문항) 사전 2.61 사후 3.75, 문법 및 형식 (4문항) 사전 2.70 사후 3.64, 피드백 활용 자기조절 (4문항) 사전 3.52 사후 4.15</desc>
+<style>
+  .root { --surface:#fcfcfb; --plane:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+          --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.12);
+          --s1:#2a78d6; --on1:#ffffff; --s2:#eb6834; --on2:#ffffff; --s3:#1baf7a; --on3:#ffffff; --s4:#eda100; --on4:#0b0b0b; --s5:#e87ba4; --on5:#ffffff; --s6:#008300; --on6:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .root { --surface:#1a1a19; --plane:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+            --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.14);
+            --s1:#3987e5; --on1:#ffffff; --s2:#d95926; --on2:#ffffff; --s3:#199e70; --on3:#ffffff; --s4:#c98500; --on4:#ffffff; --s5:#d55181; --on5:#ffffff; --s6:#0ca30c; --on6:#ffffff; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; fill: var(--ink); }
+  .t-title { font-size: 17px; font-weight: 600; }
+  .t-sub { font-size: 13px; fill: var(--ink2); }
+  .t-lab { font-size: 13px; fill: var(--ink2); }
+  .t-val { font-size: 13px; font-weight: 600; }
+  .t-muted { font-size: 12px; fill: var(--muted); }
+  .t-in { font-size: 12px; font-weight: 600; }
+  .t-big { font-size: 34px; font-weight: 700; }
+  .t-mid { font-size: 15px; font-weight: 600; }
+</style>
+<rect x="0.5" y="0.5" width="879" height="349" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+<text x="28.0" y="38.0" class="t-title" text-anchor="start" >쓰기 효능감: 활동 전후 평균</text><text x="28.0" y="60.0" class="t-sub" text-anchor="start" >완주 학습자 24명, 5점 척도, 단일집단 사전 사후 설계 (연구 문제 3-2)</text>
+<circle cx="307" cy="84" r="6" fill="var(--surface)" stroke="var(--s1)" stroke-width="2"/>
+<text x="320.0" y="88.5" class="t-lab" text-anchor="start" >활동 전</text>
+<circle cx="397" cy="84" r="7" fill="var(--s1)"/>
+<text x="410.0" y="88.5" class="t-lab" text-anchor="start" >활동 후</text>
+<line x1="300.0" y1="106" x2="300.0" y2="286" stroke="var(--grid)" stroke-width="1"/>
+<text x="300.0" y="304.0" class="t-muted" text-anchor="middle" >1</text>
+<line x1="427.5" y1="106" x2="427.5" y2="286" stroke="var(--grid)" stroke-width="1"/>
+<text x="427.5" y="304.0" class="t-muted" text-anchor="middle" >2</text>
+<line x1="555.0" y1="106" x2="555.0" y2="286" stroke="var(--grid)" stroke-width="1"/>
+<text x="555.0" y="304.0" class="t-muted" text-anchor="middle" >3</text>
+<line x1="682.5" y1="106" x2="682.5" y2="286" stroke="var(--grid)" stroke-width="1"/>
+<text x="682.5" y="304.0" class="t-muted" text-anchor="middle" >4</text>
+<line x1="810.0" y1="106" x2="810.0" y2="286" stroke="var(--grid)" stroke-width="1"/>
+<text x="810.0" y="304.0" class="t-muted" text-anchor="middle" >5</text>
+<text x="282.0" y="133.0" class="t-val" text-anchor="end" >전체 (11문항)</text>
+<line x1="551.2" y1="128" x2="663.4" y2="128" stroke="var(--s1)" stroke-width="2" opacity="0.55"/>
+<circle cx="551.2" cy="128" r="6" fill="var(--surface)" stroke="var(--s1)" stroke-width="2"/>
+<circle cx="663.4" cy="128" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<text x="538.2" y="133.0" class="t-lab" text-anchor="end" >2.97</text>
+<text x="677.4" y="133.0" class="t-val" text-anchor="start" >3.85</text>
+<text x="282.0" y="177.0" class="t-lab" text-anchor="end" >내용 생성 (3문항)</text>
+<line x1="505.3" y1="172" x2="650.6" y2="172" stroke="var(--s1)" stroke-width="2" opacity="0.55"/>
+<circle cx="505.3" cy="172" r="6" fill="var(--surface)" stroke="var(--s1)" stroke-width="2"/>
+<circle cx="650.6" cy="172" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<text x="492.3" y="177.0" class="t-lab" text-anchor="end" >2.61</text>
+<text x="664.6" y="177.0" class="t-val" text-anchor="start" >3.75</text>
+<text x="282.0" y="221.0" class="t-lab" text-anchor="end" >문법 및 형식 (4문항)</text>
+<line x1="516.8" y1="216" x2="636.6" y2="216" stroke="var(--s1)" stroke-width="2" opacity="0.55"/>
+<circle cx="516.8" cy="216" r="6" fill="var(--surface)" stroke="var(--s1)" stroke-width="2"/>
+<circle cx="636.6" cy="216" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<text x="503.8" y="221.0" class="t-lab" text-anchor="end" >2.70</text>
+<text x="650.6" y="221.0" class="t-val" text-anchor="start" >3.64</text>
+<text x="282.0" y="265.0" class="t-lab" text-anchor="end" >피드백 활용 자기조절 (4문항)</text>
+<line x1="621.3" y1="260" x2="701.6" y2="260" stroke="var(--s1)" stroke-width="2" opacity="0.55"/>
+<circle cx="621.3" cy="260" r="6" fill="var(--surface)" stroke="var(--s1)" stroke-width="2"/>
+<circle cx="701.6" cy="260" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+<text x="608.3" y="265.0" class="t-lab" text-anchor="end" >3.52</text>
+<text x="715.6" y="265.0" class="t-val" text-anchor="start" >4.15</text>
+<text x="28.0" y="332.0" class="t-muted" text-anchor="start" >비교집단이 없으므로 챗봇의 효과로 단정하지 않는다. 눈금은 척도 범위 1~5점. 출처: 학위논문 표 4-22</text>
+</svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 234" width="880" height="234" role="img" aria-labelledby="t d" class="root">
+<title id="t">교정 일치도 판정 분포</title>
+<desc id="d">분석 대상 오류 3850건. 완전 일치 1860건 48.31%, 표현 선택 차이 803건 20.86%, 불완전 수정 46건 1.19%, 미탐지 946건 24.57%, 부적절 수정 195건 5.06%.</desc>
+<style>
+  .root { --surface:#fcfcfb; --plane:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+          --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.12);
+          --s1:#2a78d6; --on1:#ffffff; --s2:#eb6834; --on2:#ffffff; --s3:#1baf7a; --on3:#ffffff; --s4:#eda100; --on4:#0b0b0b; --s5:#e87ba4; --on5:#ffffff; --s6:#008300; --on6:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .root { --surface:#1a1a19; --plane:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+            --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.14);
+            --s1:#3987e5; --on1:#ffffff; --s2:#d95926; --on2:#ffffff; --s3:#199e70; --on3:#ffffff; --s4:#c98500; --on4:#ffffff; --s5:#d55181; --on5:#ffffff; --s6:#0ca30c; --on6:#ffffff; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; fill: var(--ink); }
+  .t-title { font-size: 17px; font-weight: 600; }
+  .t-sub { font-size: 13px; fill: var(--ink2); }
+  .t-lab { font-size: 13px; fill: var(--ink2); }
+  .t-val { font-size: 13px; font-weight: 600; }
+  .t-muted { font-size: 12px; fill: var(--muted); }
+  .t-in { font-size: 12px; font-weight: 600; }
+  .t-big { font-size: 34px; font-weight: 700; }
+  .t-mid { font-size: 15px; font-weight: 600; }
+</style>
+<rect x="0.5" y="0.5" width="879" height="233" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+<text x="28.0" y="38.0" class="t-title" text-anchor="start" >교정 일치도: 분석 대상 오류의 판정 분포</text><text x="28.0" y="60.0" class="t-sub" text-anchor="start" >챗봇의 수정을 말뭉치의 참조 교정과 대조한 결과 (연구 문제 1)</text>
+<rect x="28.0" y="104" width="394.2" height="28" rx="4" fill="var(--s1)"/>
+<text x="36.0" y="122.5" class="t-in" text-anchor="start" style="fill:var(--on1)">48.31%</text>
+<rect x="424.2" y="104" width="170.2" height="28" rx="4" fill="var(--s2)"/>
+<text x="432.2" y="122.5" class="t-in" text-anchor="start" style="fill:var(--on2)">20.86%</text>
+<rect x="596.4" y="104" width="9.7" height="28" rx="4" fill="var(--s3)"/>
+<rect x="608.2" y="104" width="200.5" height="28" rx="4" fill="var(--s4)"/>
+<text x="616.2" y="122.5" class="t-in" text-anchor="start" style="fill:var(--on4)">24.57%</text>
+<rect x="810.7" y="104" width="41.3" height="28" rx="4" fill="var(--s5)"/>
+<path d="M28.0 99 V94 H594.4 V99" fill="none" stroke="var(--axis)" stroke-width="1.5"/>
+<text x="311.2" y="87.0" class="t-val" text-anchor="middle" >완전 일치와 표현 선택 차이의 합 69.17%</text>
+<rect x="28" y="151" width="12" height="12" rx="3" fill="var(--s1)"/>
+<text x="48.0" y="162.0" class="t-lab" text-anchor="start" >완전 일치  1,860건</text>
+<rect x="197.24" y="151" width="12" height="12" rx="3" fill="var(--s2)"/>
+<text x="217.2" y="162.0" class="t-lab" text-anchor="start" >표현 선택 차이  803건</text>
+<rect x="385.20000000000005" y="151" width="12" height="12" rx="3" fill="var(--s3)"/>
+<text x="405.2" y="162.0" class="t-lab" text-anchor="start" >불완전 수정  46건 (1.19%)</text>
+<rect x="603.84" y="151" width="12" height="12" rx="3" fill="var(--s4)"/>
+<text x="623.8" y="162.0" class="t-lab" text-anchor="start" >미탐지  946건</text>
+<rect x="28" y="175" width="12" height="12" rx="3" fill="var(--s5)"/>
+<text x="48.0" y="186.0" class="t-lab" text-anchor="start" >부적절 수정  195건 (5.06%)</text>
+<text x="28.0" y="216.0" class="t-muted" text-anchor="start" >전체 3,850건. 출처: 학위논문 표 4-2, 표 4-3</text>
+</svg>

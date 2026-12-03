@@ -1,100 +1,105 @@
-# 한국어 학습자 오류 분석 및 쓰기 피드백 시스템
+# chatbot: 말뭉치 탐색과 챗봇 프로토타입
 
-한국어 학습자 말뭉치를 기반으로 오류 문장을 검색·분석하는 연구 프로젝트와,
-분석 결과를 활용해 실시간 쓰기 피드백을 제공하는 챗봇으로 구성됩니다.
+학습자 오류 말뭉치에서 "비슷한 오류"를 어떻게 찾을지 실험한 노트북, 검색 인덱스를 만드는 스크립트, 그리고 그 검색을 붙인 쓰기 피드백 챗봇 서버다. 논문 3.2절(쓰기 피드백 챗봇의 구성)에 대응한다.
 
----
+실험 플랫폼([`../study-platform/`](../study-platform/))과 교정 일치도 분석([`../correction-agreement/`](../correction-agreement/))은 여기의 `app/rag.py`와 `app/프롬프트.json`을 그대로 쓴다. 세 곳의 피드백이 같은 검색, 같은 프롬프트에서 나오게 하기 위해서다.
 
-## 프로젝트 구조
+## 구성
 
+| 경로 | 내용 |
+|---|---|
+| `app/app.py` | FastAPI 챗봇 서버. 로그인, 대화, 관리자 화면 |
+| `app/rag.py` | 키워드 검색과 벡터 검색, 오류 주석을 자연어로 바꾸는 포매팅 |
+| `app/db.py` | 대화 기록 저장(SQLite) |
+| `app/프롬프트.json` | 프롬프트 v1.4와 디코딩 설정 |
+| `app/static/` | 학습자 화면과 관리자 화면 |
+| `notebooks/` | 검색 방식 실험(가설 1~5), 인덱스 구축, 표본 추출 설계. 출력은 지웠다 |
+| `scripts/` | 검증용 문장 분리, 인덱스 재구축, 전문가 검토 사례 후보 일괄 실행 |
+| `system.drawio` | 초기 구조도(draw.io) |
+| `CLAUDE.md` | 말뭉치 컬럼과 인덱스 스키마 메모 |
+
+## 한 번의 피드백이 만들어지는 순서
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor L as 학습자
+    participant A as 챗봇 서버 (app.py)
+    participant R as 검색 (rag.py)
+    participant E as 임베딩 서버 (KURE-v1)
+    participant O as OpenSearch
+    participant M as 언어모델 (gemma-4-31b-it)
+
+    L->>A: 문장 입력
+    A->>R: get_rag_examples(문장)
+    R->>O: 키워드 검색 (BM25, 상위 10건)
+    R->>E: 문장 임베딩 요청
+    E-->>R: 1024차원 벡터
+    R->>O: 벡터 검색 (kNN, 상위 10건)
+    Note over R,O: 두 검색 모두 in_rag=true만 대상<br/>(검증용 문장은 검색되지 않는다)
+    O-->>R: 후보 사례
+    R-->>A: 오류 주석이 있는 사례 최대 3건을<br/>자연어로 바꾼 글
+    A->>M: 시스템 프롬프트 + 문장 + 유사 오류 사례
+    M-->>A: 고칠 곳, 이렇게 써요, 예시, 다시 써요
+    A-->>L: 피드백 표시, 대화 저장
 ```
-.
-├── 가설 1.ipynb          # BM25 / 벡터 / 하이브리드 검색 비교 실험
-├── 가설 2.ipynb          # 형태소 분석 및 가중치 N-gram 유사도 실험
-├── 가설 3.ipynb          # 오류 주석 활용 검색 정확도 개선 실험
-├── 가설 4.ipynb          # LLM 기반 RAG 파이프라인 실험
-├── 인덱스 구축.ipynb      # OpenSearch 인덱스 빌드 스크립트
-├── opensearch.ipynb      # OpenSearch 쿼리 테스트
-├── 말뭉치.parquet.gzip   # 한국어 학습자 오류 말뭉치
-└── chatbot/              # 피드백 챗봇 서버
-    ├── app.py            # FastAPI 애플리케이션
-    ├── rag.py            # OpenSearch 하이브리드 검색 + 포매팅
-    ├── db.py             # SQLite 영속 저장 (users / conversations / turns)
-    ├── 프롬프트.json       # Gemini 프롬프트 설정
-    └── static/
-        ├── index.html    # 학습자용 챗봇 UI
-        └── admin.html    # 어드민 대시보드
+
+검색 서버나 임베딩 서버에 연결하지 못하면 유사 오류 사례 없이 응답한다. 서비스가 멈추지 않게 하려는 설계다.
+
+## 검색 방식을 정하기까지
+
+노트북은 "비슷한 문장"이 아니라 "비슷한 오류"를 찾는 방법을 차례로 시험한 기록이다.
+
+| 노트북 | 시험한 것 | 알게 된 것 |
+|---|---|---|
+| 가설 1 | 키워드, 벡터, 둘을 합친 검색 비교 | 비슷한 문장은 찾지만 비슷한 오류는 잘 못 찾는다 |
+| 가설 2 | 형태소 N-gram 가중치 유사도 | 문장 유사도는 좋아지나 한계는 같다 |
+| 가설 3 | 오류 주석(위치, 양상, 층위)과 교정 쌍으로 직접 검색 | 오류 유형을 알면 정밀도가 매우 높다 |
+| 가설 4 | 언어모델이 먼저 오류를 진단하고 말뭉치를 검색 | 진단 결과를 피드백 생성에 쓸 수 있다 |
+| 가설 5, 벤치마크 설계, 샘플 추출 | 평가용 문장을 어떻게 뽑을지 | 검증용 문장을 검색 대상에서 미리 떼어 두는 설계로 이어졌다 |
+
+## 검증용 문장을 검색에서 떼어 낸 방법
+
+교정 일치도 분석에서 챗봇에 넣을 문장이 검색 결과로 다시 나오면, 챗봇이 정답을 보고 답하는 셈이 된다. 그래서 인덱스를 만들기 전에 문장을 나눴다.
+
+```mermaid
+flowchart LR
+    C["문어 자료의 오류 주석 문장<br/>47,905개"] --> S{"층화 추출<br/>오류 유형 조합 × 한국어 등급<br/>시드 42"}
+    S -->|20%| V["검증용 9,579개<br/>in_rag = false"]
+    S -->|80%| G["검색 참조용 38,326개<br/>in_rag = true"]
+    V --> T["초급(1, 2급)이고<br/>오류 어절 1~2개인 문장<br/>3,186개"]
+    T --> CA["교정 일치도 분석 대상<br/>(correction-agreement)"]
+    G --> IDX[("인덱스 korean_test_0807")]
 ```
 
----
+- `scripts/stratified_split_written.py`: 위 분리를 수행하고 결과를 `data/`에 parquet으로 쓴다.
+- `scripts/build_index_0807.py`: 기존 인덱스를 복사한 뒤 `in_rag` 필드를 채운다.
+- `scripts/update_in_rag_0807.py`: `in_rag` 갱신 단계만 다시 실행한다.
 
-## 연구 파이프라인
+## 실행
 
-### 말뭉치 및 인덱스
-
-- **데이터**: 학습자 오류 말뭉치 235,902문장 (오류 주석 65,791건)
-- **OpenSearch 인덱스**: BM25(nori 분석기) + kNN 벡터(HNSW cosine, 1024차원)
-- **임베딩 모델**: [KURE-v1](https://huggingface.co/nlpai-lab/KURE-v1) (로컬 `model/KURE-v1/`)
-- **형태소 분석**: `kiwipiepy`
-
-### 실험 가설
-
-| 노트북 | 내용 | 결과 요약 |
-|--------|------|-----------|
-| 가설 1 | BM25 / 벡터 / 하이브리드 검색 비교 | 유사 문장은 찾지만 유사 오류는 미흡 |
-| 가설 2 | 형태소 N-gram 가중치 유사도 | 문장 수준 유사도 개선, 오류 검색 한계 동일 |
-| 가설 3 | 오류 시그니처·교정 쌍 직접 검색 | 오류 유형을 알 때 정밀도 매우 높음 |
-| 가설 4 | LLM이 오류 진단 후 말뭉치 RAG 검색 | 진단 결과를 챗봇 피드백에 활용 |
-
----
-
-## 챗봇 서버
-
-### 기술 스택
-
-- **백엔드**: FastAPI + Google Gemini 2.5 Flash
-- **RAG**: OpenSearch 하이브리드 검색 → 유사 오류 사례 자연어 포매팅
-- **저장소**: SQLite (WAL 모드, `chatbot/chatbot.db`)
-- **인증**: Bearer 토큰 (username + 비밀번호)
-
-### 실행 방법
+말뭉치 파일을 저장소 루트의 `data/`에 둔다([`../data/README.md`](../data/README.md)).
 
 ```bash
-# 의존성 설치
-pip install fastapi uvicorn google-genai opensearch-py sentence-transformers kiwipiepy
+pip install fastapi uvicorn google-genai opensearch-py httpx pandas pyarrow kiwipiepy
 
-# 환경 변수 설정
-export GEMINI_API_KEY="..."
-export APP_PASSWORD="..."        # 미설정 시 인증 없이 동작
-export ADMIN_PASSWORD="..."      # 어드민 대시보드 접근용
+export GEMINI_API_KEY="..."            # 생성 모델 호출
+export ADMIN_PASSWORD="..."            # 관리자 화면
+export APP_PASSWORD="..."              # 없으면 로그인 없이 동작
+export OPENSEARCH_HOST="localhost"     # 기본값 localhost:9200
+export EMBED_SERVER_URL="http://127.0.0.1:8700"   # KURE-v1 임베딩 서버(OpenAI /v1/embeddings 형식)
 
-# 서버 시작
-cd chatbot
-uvicorn app.py:app --reload
+cd app && uvicorn app:app --port 8000
 ```
 
-### 주요 엔드포인트
+인덱스를 처음 만들 때는 `notebooks/인덱스 구축.ipynb`를 먼저 돌린다. 노트북에 남아 있는 서버 주소는 당시 내부 주소이므로 자기 환경에 맞게 바꿔야 한다.
 
-| 메서드 | 경로 | 설명 |
-|--------|------|------|
-| `POST` | `/api/auth` | 로그인 (username + password → token) |
-| `GET` | `/api/conversations` | 내 대화 목록 |
-| `POST` | `/api/conversations` | 새 대화 생성 |
-| `POST` | `/api/chat` | 피드백 요청 (RAG 포함) |
-| `DELETE` | `/api/conversations/{id}` | 대화 삭제 |
-| `POST` | `/api/admin/auth` | 어드민 로그인 |
-| `GET` | `/api/admin/users` | 전체 사용자 목록 |
-| `GET` | `/api/admin/conversations` | 전체 대화 조회 |
+## 프롬프트 판본
 
-### 화면
+| 판본 | 달라진 점 | 쓰인 곳 |
+|---|---|---|
+| 1.0 ~ 2.0 | 초기 시험(2026-02) | 프로토타입 |
+| v1.4 | 문장당 핵심 오류 최대 2개, 문법 용어 금지, 확신 없으면 수정하지 않음 | 논문의 세 분석 모두 |
+| v1.5, v1.6 | v1.4의 과잉 지적을 줄이려는 시험판 | 보조 비교만(`../correction-agreement/prompt_v1.*.json`) |
 
-- `/` — 학습자용 쓰기 피드백 챗봇
-- `/admin` — 어드민 대시보드 (사용자별 대화·턴 조회)
-
----
-
-## 개발 환경
-
-- Python 3.12 / venv: `.venv/`
-- OpenSearch: `localhost:9200` (SSL 없음)
-- 주요 패키지: `fastapi`, `google-genai`, `opensearch-py`, `sentence-transformers`, `kiwipiepy`, `rapidfuzz`, `pandas`
+본 분석에 v1.6이 아니라 v1.4를 쓴 이유는 [`../docs/evaluation-design.md`](../docs/evaluation-design.md)에 적었다.

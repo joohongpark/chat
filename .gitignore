@@ -1,0 +1,19 @@
+# 말뭉치와 그 파생 파일, 응답 DB, 비밀 값은 올리지 않는다
+data/*
+!data/README.md
+*.parquet
+*.parquet.gzip
+*.db
+*.db-shm
+*.db-wal
+.env
+auth_secret
+admin_secret
+
+# 실행 부산물
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+node_modules/
+dist/
+.venv/

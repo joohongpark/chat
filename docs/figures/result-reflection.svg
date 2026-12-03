@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 214" width="880" height="214" role="img" aria-labelledby="t d" class="root">
+<title id="t">피드백 반영 행동 분포</title>
+<desc id="d">피드백 항목 195개. 수정안대로 고침 135개 69.2%, 다른 표현으로 고침 8개 4.1%, 고치지 않음 19개 9.7%, 지움 14개 7.2%, 문장 교체 16개 8.2%, 판정 보류 3개 1.5%.</desc>
+<style>
+  .root { --surface:#fcfcfb; --plane:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+          --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.12);
+          --s1:#2a78d6; --on1:#ffffff; --s2:#eb6834; --on2:#ffffff; --s3:#1baf7a; --on3:#ffffff; --s4:#eda100; --on4:#0b0b0b; --s5:#e87ba4; --on5:#ffffff; --s6:#008300; --on6:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .root { --surface:#1a1a19; --plane:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+            --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.14);
+            --s1:#3987e5; --on1:#ffffff; --s2:#d95926; --on2:#ffffff; --s3:#199e70; --on3:#ffffff; --s4:#c98500; --on4:#ffffff; --s5:#d55181; --on5:#ffffff; --s6:#0ca30c; --on6:#ffffff; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; fill: var(--ink); }
+  .t-title { font-size: 17px; font-weight: 600; }
+  .t-sub { font-size: 13px; fill: var(--ink2); }
+  .t-lab { font-size: 13px; fill: var(--ink2); }
+  .t-val { font-size: 13px; font-weight: 600; }
+  .t-muted { font-size: 12px; fill: var(--muted); }
+  .t-in { font-size: 12px; font-weight: 600; }
+  .t-big { font-size: 34px; font-weight: 700; }
+  .t-mid { font-size: 15px; font-weight: 600; }
+</style>
+<rect x="0.5" y="0.5" width="879" height="213" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+<text x="28.0" y="38.0" class="t-title" text-anchor="start" >피드백 반영: 학습자가 피드백 항목을 다시 쓴 글에 반영한 양상</text><text x="28.0" y="60.0" class="t-sub" text-anchor="start" >완주 학습자 24명 가운데 피드백을 받은 23명의 피드백 항목 (연구 문제 3-1)</text>
+<rect x="28.0" y="84" width="563.5" height="28" rx="4" fill="var(--s1)"/>
+<text x="36.0" y="102.5" class="t-in" text-anchor="start" style="fill:var(--on1)">69.2%</text>
+<rect x="593.5" y="84" width="33.4" height="28" rx="4" fill="var(--s2)"/>
+<rect x="628.9" y="84" width="79.3" height="28" rx="4" fill="var(--s3)"/>
+<text x="636.9" y="102.5" class="t-in" text-anchor="start" style="fill:var(--on3)">9.7%</text>
+<rect x="710.2" y="84" width="58.4" height="28" rx="4" fill="var(--s4)"/>
+<text x="718.2" y="102.5" class="t-in" text-anchor="start" style="fill:var(--on4)">7.2%</text>
+<rect x="770.7" y="84" width="66.8" height="28" rx="4" fill="var(--s5)"/>
+<text x="778.7" y="102.5" class="t-in" text-anchor="start" style="fill:var(--on5)">8.2%</text>
+<rect x="839.5" y="84" width="12.5" height="28" rx="4" fill="var(--s6)"/>
+<rect x="28" y="131" width="12" height="12" rx="3" fill="var(--s1)"/>
+<text x="48.0" y="142.0" class="t-lab" text-anchor="start" >수정안대로 고침  135개</text>
+<rect x="221.68" y="131" width="12" height="12" rx="3" fill="var(--s2)"/>
+<text x="241.7" y="142.0" class="t-lab" text-anchor="start" >다른 표현으로 고침  8개 (4.1%)</text>
+<rect x="472.04" y="131" width="12" height="12" rx="3" fill="var(--s3)"/>
+<text x="492.0" y="142.0" class="t-lab" text-anchor="start" >고치지 않음  19개</text>
+<rect x="632.44" y="131" width="12" height="12" rx="3" fill="var(--s4)"/>
+<text x="652.4" y="142.0" class="t-lab" text-anchor="start" >지움  14개</text>
+<rect x="28" y="155" width="12" height="12" rx="3" fill="var(--s5)"/>
+<text x="48.0" y="166.0" class="t-lab" text-anchor="start" >문장 교체  16개</text>
+<rect x="175.4" y="155" width="12" height="12" rx="3" fill="var(--s6)"/>
+<text x="195.4" y="166.0" class="t-lab" text-anchor="start" >판정 보류  3개 (1.5%)</text>
+<text x="28.0" y="196.0" class="t-muted" text-anchor="start" >전체 195개. 출처: 학위논문 표 4-15</text>
+</svg>

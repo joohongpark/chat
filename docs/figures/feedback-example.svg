@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 446" width="880" height="446" role="img" aria-labelledby="t d" class="root">
+<title id="t">챗봇 피드백의 형식</title>
+<desc id="d">입력 문장 전화나 인타넸로 예약 수 있어요.에 대해 고칠 곳, 이렇게 써요, 예시, 다시 써요의 네 단계로 응답한다.</desc>
+<style>
+  .root { --surface:#fcfcfb; --plane:#f4f3ef; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+          --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.12);
+          --s1:#2a78d6; --on1:#ffffff; --s2:#eb6834; --on2:#ffffff; --s3:#1baf7a; --on3:#ffffff; --s4:#eda100; --on4:#0b0b0b; --s5:#e87ba4; --on5:#ffffff; --s6:#008300; --on6:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .root { --surface:#1a1a19; --plane:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+            --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.14);
+            --s1:#3987e5; --on1:#ffffff; --s2:#d95926; --on2:#ffffff; --s3:#199e70; --on3:#ffffff; --s4:#c98500; --on4:#ffffff; --s5:#d55181; --on5:#ffffff; --s6:#0ca30c; --on6:#ffffff; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; fill: var(--ink); }
+  .t-title { font-size: 17px; font-weight: 600; }
+  .t-sub { font-size: 13px; fill: var(--ink2); }
+  .t-lab { font-size: 13px; fill: var(--ink2); }
+  .t-val { font-size: 13px; font-weight: 600; }
+  .t-muted { font-size: 12px; fill: var(--muted); }
+  .t-in { font-size: 12px; font-weight: 600; }
+  .t-big { font-size: 34px; font-weight: 700; }
+  .t-mid { font-size: 15px; font-weight: 600; }
+</style>
+<rect x="0.5" y="0.5" width="879" height="445" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+<text x="28.0" y="38.0" class="t-title" text-anchor="start" >챗봇 피드백의 형식</text><text x="28.0" y="60.0" class="t-sub" text-anchor="start" >문법 용어 없이 네 단계로 제시한다. 아래는 말뭉치 문장에 대한 실제 응답이다</text>
+<text x="28.0" y="100.0" class="t-muted" text-anchor="start" >학습자가 쓴 문장</text>
+<rect x="28" y="110" width="300" height="54" rx="8" fill="var(--plane)" stroke="var(--border)"/>
+<text x="46.0" y="143.0" class="t-mid" text-anchor="start" >전화나 인타넸로 예약 수 있어요.</text>
+<path d="M340 137 H372" stroke="var(--axis)" stroke-width="1.5" fill="none"/>
+<path d="M371 132 L380 137 L371 142 Z" fill="var(--axis)"/>
+<rect x="392" y="92" width="460" height="308" rx="8" fill="var(--surface)" stroke="var(--border)"/>
+<circle cx="420" cy="117" r="11" fill="var(--s1)"/>
+<text x="420.0" y="121.5" class="t-in" text-anchor="middle" style="fill:#ffffff">1</text>
+<text x="440.0" y="122.0" class="t-val" text-anchor="start" >고칠 곳</text>
+<text x="440.0" y="144.0" class="t-lab" text-anchor="start" style="fill:var(--ink)">[1] 인타넸로</text>
+<text x="440.0" y="166.0" class="t-lab" text-anchor="start" style="fill:var(--ink)">[2] 예약 수 있어요</text>
+<circle cx="420" cy="195" r="11" fill="var(--s1)"/>
+<text x="420.0" y="199.5" class="t-in" text-anchor="middle" style="fill:#ffffff">2</text>
+<text x="440.0" y="200.0" class="t-val" text-anchor="start" >이렇게 써요</text>
+<text x="440.0" y="222.0" class="t-lab" text-anchor="start" style="fill:var(--ink)">[1] 인터넷으로</text>
+<text x="440.0" y="244.0" class="t-lab" text-anchor="start" style="fill:var(--ink)">[2] 예약할 수 있어요</text>
+<circle cx="420" cy="273" r="11" fill="var(--s1)"/>
+<text x="420.0" y="277.5" class="t-in" text-anchor="middle" style="fill:#ffffff">3</text>
+<text x="440.0" y="278.0" class="t-val" text-anchor="start" >예시</text>
+<text x="440.0" y="300.0" class="t-lab" text-anchor="start" style="fill:var(--ink)">[1] 인터넷으로 옷을 사요.</text>
+<text x="440.0" y="322.0" class="t-lab" text-anchor="start" style="fill:var(--ink)">[2] 저는 호텔을 예약할 수 있어요.</text>
+<circle cx="420" cy="351" r="11" fill="var(--s1)"/>
+<text x="420.0" y="355.5" class="t-in" text-anchor="middle" style="fill:#ffffff">4</text>
+<text x="440.0" y="356.0" class="t-val" text-anchor="start" >다시 써요</text>
+<text x="440.0" y="378.0" class="t-lab" text-anchor="start" style="fill:var(--ink)">고친 표현을 사용해서 전체 문장을 다시 써 보세요.</text>
+<text x="28.0" y="428.0" class="t-muted" text-anchor="start" >출처: 교정 일치도 분석의 실제 응답(말뭉치 표본 588, gemma-4-31b-it, 프롬프트 v1.4, RAG)</text>
+</svg>
