@@ -1,3 +1,5 @@
+> 2025년 6월부터 8월까지 만든 초기 프로토타입이다. 논문에 쓰인 챗봇은 [`../chatbot/`](../chatbot/)에 있으며, 이 디렉터리는 임베딩 모델과 검색 방식을 처음 시험한 기록으로 남겨 둔다. 아래는 당시의 README 그대로다.
+
 # RAG 챗봇 (Gemini + Chroma)
 
 엑셀 데이터를 기반으로 한 RAG(Retrieval-Augmented Generation) 챗봇입니다. Google의 Gemini LLM과 Chroma 벡터 데이터베이스를 사용합니다.
